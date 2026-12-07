@@ -13,6 +13,10 @@ export async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
+  if (import.meta.env.DEV && import.meta.env.VITE_MOCK_API === "1") {
+    const { mockRequest } = await import("./mockApi");
+    return mockRequest<T>(path, method, body);
+  }
   const response = await fetch(`/api/v1${path}`, {
     method,
     credentials: "include",
