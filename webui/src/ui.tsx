@@ -116,17 +116,46 @@ export function Modal({
   close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pointerDownOutside = useRef(false);
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
     return () => dialog.close();
   }, []);
+  const isOutside = (
+    dialog: HTMLDialogElement,
+    clientX: number,
+    clientY: number,
+  ) => {
+    const rect = dialog.getBoundingClientRect();
+    return (
+      clientX < rect.left ||
+      clientX > rect.right ||
+      clientY < rect.top ||
+      clientY > rect.bottom
+    );
+  };
   return (
     <dialog
       ref={ref}
       onCancel={(e) => {
         e.preventDefault();
         close();
+      }}
+      onMouseDown={(e) => {
+        pointerDownOutside.current =
+          e.target === e.currentTarget &&
+          isOutside(e.currentTarget, e.clientX, e.clientY);
+      }}
+      onClick={(e) => {
+        if (
+          pointerDownOutside.current &&
+          e.target === e.currentTarget &&
+          isOutside(e.currentTarget, e.clientX, e.clientY)
+        ) {
+          close();
+        }
+        pointerDownOutside.current = false;
       }}
     >
       <header>
