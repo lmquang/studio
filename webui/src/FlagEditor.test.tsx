@@ -55,4 +55,32 @@ describe("visual flag editor", () => {
       JSON.parse(screen.getByTestId("payload").textContent!).variations,
     ).toEqual({ on: true, off: false });
   });
+  it("edits bucketingKey, trackEvents, and renames variation keys visually", async () => {
+    const user = userEvent.setup();
+    render(<Editor />);
+    await user.type(screen.getByLabelText(/Bucketing key/), "companyId");
+    await user.click(
+      screen.getByLabelText(/Track evaluation events in Relay Proxy/),
+    );
+    const keyInput = screen.getByLabelText("Variation key off");
+    await user.clear(keyInput);
+    await user.type(keyInput, "disabled{Enter}");
+    const parsed = JSON.parse(screen.getByTestId("payload").textContent!);
+    expect(parsed.bucketingKey).toBe("companyId");
+    expect(parsed.trackEvents).toBe(false);
+    expect(parsed.variations).toEqual({ on: true, disabled: false });
+    expect(parsed.defaultRule).toEqual({ variation: "disabled" });
+  });
+  it("adds and removes scheduled rollout steps visually", async () => {
+    const user = userEvent.setup();
+    render(<Editor />);
+    await user.click(screen.getByText("Add scheduled step"));
+    const parsed = JSON.parse(screen.getByTestId("payload").textContent!);
+    expect(parsed.scheduledRollout).toHaveLength(1);
+    expect(parsed.scheduledRollout[0].date).toBeTruthy();
+    expect(parsed.scheduledRollout[0].defaultRule).toEqual({ variation: "on" });
+    await user.click(screen.getByLabelText("Remove scheduled step 1"));
+    const after = JSON.parse(screen.getByTestId("payload").textContent!);
+    expect(after.scheduledRollout).toBeUndefined();
+  });
 });

@@ -33,23 +33,44 @@ export interface Flagset {
   evaluationContextEnrichment?: Record<string, unknown>;
   defaultTestingEvaluationContext?: Record<string, unknown>;
 }
+export interface ProgressiveRollout {
+  initial: { variation: string; percentage: number; date: string };
+  end: { variation: string; percentage: number; date: string };
+}
 export interface Rule {
   name?: string;
   query?: string;
-  queryFormat?: string;
   variation?: string;
   percentage?: Record<string, number>;
   disable?: boolean;
-  progressiveRollout?: {
-    initial: { variation: string; percentage: number; date: string };
-    end: { variation: string; percentage: number; date: string };
-  };
+  progressiveRollout?: ProgressiveRollout;
+  [key: string]: unknown;
+}
+export interface Experimentation {
+  start?: string;
+  end?: string;
+}
+export interface ScheduledStep {
+  date: string;
+  variations?: Record<string, unknown>;
+  targeting?: Rule[];
+  defaultRule?: Rule;
+  disable?: boolean;
+  trackEvents?: boolean;
+  bucketingKey?: string;
+  experimentation?: Experimentation;
+  metadata?: Record<string, unknown>;
   [key: string]: unknown;
 }
 export interface Payload {
   variations: Record<string, unknown>;
   defaultRule: Rule;
   targeting?: Rule[];
+  bucketingKey?: string;
+  trackEvents?: boolean;
+  version?: string;
+  experimentation?: Experimentation;
+  scheduledRollout?: ScheduledStep[];
   metadata?: Record<string, unknown>;
   [key: string]: unknown;
 }
@@ -103,10 +124,15 @@ export interface APIKey {
 export interface Audit {
   id: number;
   occurredAt: string;
+  actorUserId?: string;
   actorEmail?: string;
+  teamId?: string;
+  flagsetId?: string;
+  flagId?: string;
   action: string;
   targetType: string;
   targetId: string;
   before?: unknown;
   after?: unknown;
+  metadata?: unknown;
 }

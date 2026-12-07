@@ -1,6 +1,15 @@
 import { Select } from "./Select";
 import { useState } from "react";
-import { Flag as FlagIcon, Plus, Search, Trash2, Copy } from "lucide-react";
+import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  Copy,
+  Flag as FlagIcon,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { api, errorText, request } from "./api";
 import {
   Confirm,
@@ -16,39 +25,62 @@ import {
 } from "./ui";
 import { initialPayload, validatePayload } from "./payload";
 import { FlagEditor, PayloadEditor } from "./FlagEditor";
+import type { RouteState } from "./route";
 import type { Flag, FlagRow, Flagset, Page, Payload, Team } from "./types";
 
 export function Flags({
   team,
   flagsets,
   editable,
+  route,
+  onRoute,
 }: {
   team: Team;
   flagsets: Flagset[];
   editable: boolean;
+  route?: RouteState;
+  onRoute?: (
+    patch: Partial<RouteState> | ((current: RouteState) => RouteState),
+    replace?: boolean,
+  ) => void;
 }) {
-  const [name, setName] = useState("");
-  const [flagset, setFlagset] = useState("");
-  const [state, setState] = useState("");
-  const [type, setType] = useState("");
-  const [tags, setTags] = useState("");
-  const [owner, setOwner] = useState("");
-  const [sort, setSort] = useState("updated");
+  const [name, setName] = useState(route?.params.name ?? "");
+  const [flagset, setFlagset] = useState(route?.params.flagsetId ?? "");
+  const [state, setState] = useState(route?.params.disabled ?? "");
+  const [type, setType] = useState(route?.params.type ?? "");
+  const [selectedTags, setSelectedTags] = useState<string[]>(() =>
+    (route?.params.tags ?? "")
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean),
+  );
+  const [owner, setOwner] = useState(route?.params.owner ?? "");
+  const [sort, setSort] = useState(route?.params.sort ?? "updated");
+  const [order, setOrder] = useState<"asc" | "desc">(
+    route?.params.order === "asc" || route?.params.order === "desc"
+      ? route.params.order
+      : sort === "updated"
+        ? "desc"
+        : "asc",
+  );
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<FlagRow>();
+  const [selectedId, setSelectedId] = useState<string | undefined>(route?.flag);
   const [create, setCreate] = useState(false);
   const [duplicate, setDuplicate] = useState<Flag>();
   const [remove, setRemove] = useState<FlagRow>();
   const [toggle, setToggle] = useState<FlagRow>();
   const [error, setError] = useState("");
+  const openFlagId = onRoute ? route?.flag : selectedId;
+  const tagsParam = selectedTags.join(",");
   const params = new URLSearchParams({
     name,
     flagsetId: flagset,
     disabled: state,
     type,
-    tags,
+    tags: tagsParam,
     owner,
     sort,
+    order,
     page: String(page),
     pageSize: "25",
   });
@@ -64,9 +96,41 @@ export function Flags({
       ]),
     [team.id],
   );
-  const filter = (set: (v: string) => void) => (value: string) => {
+  const syncParams = (patch: Record<string, string>) => {
+    onRoute?.(
+      (current) => ({
+        ...current,
+        params: { ...current.params, ...patch },
+      }),
+      true,
+    );
+  };
+  const filter = (key: string, set: (v: string) => void) => (value: string) => {
     set(value);
     setPage(1);
+    syncParams({ [key]: value });
+  };
+  const toggleTag = (tag: string) => {
+    if (!tag) return;
+    const next = selectedTags.includes(tag)
+      ? selectedTags.filter((t) => t !== tag)
+      : [...selectedTags, tag];
+    setSelectedTags(next);
+    setPage(1);
+    syncParams({ tags: next.join(",") });
+  };
+  const changeSort = (nextSort: string) => {
+    const nextOrder = nextSort === "updated" ? "desc" : "asc";
+    setSort(nextSort);
+    setOrder(nextOrder);
+    setPage(1);
+    syncParams({ sort: nextSort, order: nextOrder });
+  };
+  const toggleOrder = () => {
+    const nextOrder = order === "asc" ? "desc" : "asc";
+    setOrder(nextOrder);
+    setPage(1);
+    syncParams({ order: nextOrder });
   };
   return (
     <>
@@ -91,13 +155,13 @@ export function Flags({
             aria-label="Search flags"
             placeholder="Find a feature flag…"
             value={name}
-            onChange={(e) => filter(setName)(e.target.value)}
+            onChange={(e) => filter("name", setName)(e.target.value)}
           />
         </label>
         <Select
           aria-label="Filter flagset"
           value={flagset}
-          onChange={(e) => filter(setFlagset)(e.target.value)}
+          onChange={(e) => filter("flagsetId", setFlagset)(e.target.value)}
         >
           <option value="">All flagsets</option>
           {flagsets.map((f) => (
@@ -109,7 +173,7 @@ export function Flags({
         <Select
           aria-label="Filter status"
           value={state}
-          onChange={(e) => filter(setState)(e.target.value)}
+          onChange={(e) => filter("disabled", setState)(e.target.value)}
         >
           <option value="">All states</option>
           <option value="false">Enabled</option>
@@ -118,7 +182,7 @@ export function Flags({
         <Select
           aria-label="Filter type"
           value={type}
-          onChange={(e) => filter(setType)(e.target.value)}
+          onChange={(e) => filter("type", setType)(e.target.value)}
         >
           <option value="">All types</option>
           {["boolean", "string", "int", "float", "json"].map((t) => (
@@ -127,18 +191,24 @@ export function Flags({
         </Select>
         <Select
           aria-label="Filter tag"
-          value={tags}
-          onChange={(e) => filter(setTags)(e.target.value)}
+          value=""
+          onChange={(e) => toggleTag(e.target.value)}
         >
-          <option value="">All tags</option>
-          {options.data?.[0]?.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
+          <option value="">
+            {selectedTags.length
+              ? `Add tag (${selectedTags.length} active)`
+              : "All tags"}
+          </option>
+          {(options.data?.[0] ?? [])
+            .filter((t) => !selectedTags.includes(t))
+            .map((t) => (
+              <option key={t}>{t}</option>
+            ))}
         </Select>
         <Select
           aria-label="Filter owner"
           value={owner}
-          onChange={(e) => filter(setOwner)(e.target.value)}
+          onChange={(e) => filter("owner", setOwner)(e.target.value)}
         >
           <option value="">All owners</option>
           <option value="__unassigned__">Unassigned</option>
@@ -151,13 +221,51 @@ export function Flags({
         <Select
           aria-label="Sort flags"
           value={sort}
-          onChange={(e) => filter(setSort)(e.target.value)}
+          onChange={(e) => changeSort(e.target.value)}
         >
           <option value="updated">Recently updated</option>
           <option value="name">Name</option>
           <option value="state">State</option>
         </Select>
+        <button
+          type="button"
+          aria-label={`Sort direction: ${order === "asc" ? "ascending" : "descending"}`}
+          title={order === "asc" ? "Ascending" : "Descending"}
+          onClick={toggleOrder}
+        >
+          {order === "asc" ? (
+            <ArrowUpNarrowWide size={16} />
+          ) : (
+            <ArrowDownWideNarrow size={16} />
+          )}
+        </button>
       </div>
+      {selectedTags.length > 0 && (
+        <div className="active-tags" aria-label="Active tag filters">
+          {selectedTags.map((t) => (
+            <button
+              type="button"
+              key={t}
+              className="tag tag-chip"
+              onClick={() => toggleTag(t)}
+              aria-label={`Remove tag filter ${t}`}
+            >
+              {t} <X size={12} />
+            </button>
+          ))}
+          <button
+            type="button"
+            className="subtle"
+            onClick={() => {
+              setSelectedTags([]);
+              setPage(1);
+              syncParams({ tags: "" });
+            }}
+          >
+            Clear tags
+          </button>
+        </div>
+      )}
       <ErrorBox error={error || flags.error} />
       {flags.loading ? (
         <Loading />
@@ -189,7 +297,10 @@ export function Flags({
                   <td>
                     <button
                       className="flag-name"
-                      onClick={() => setSelected(f)}
+                      onClick={() => {
+                        setSelectedId(f.id);
+                        onRoute?.({ flag: f.id, tab: "configuration" });
+                      }}
                     >
                       <FlagIcon size={17} />
                       {f.name}
@@ -264,12 +375,31 @@ export function Flags({
           change={setPage}
         />
       )}
-      {selected && (
+      {openFlagId && (
         <FlagEditor
-          id={selected.id}
-          flagset={flagsets.find((f) => f.id === selected.flagsetId)}
+          id={openFlagId}
+          flagsets={flagsets}
+          flagset={flagsets.find(
+            (fs) =>
+              fs.id ===
+              flags.data?.data.find((row) => row.id === openFlagId)?.flagsetId,
+          )}
           edit={editable}
-          close={() => setSelected(undefined)}
+          initialTab={route?.tab ?? "configuration"}
+          onTabChange={(tab) => onRoute?.({ tab }, true)}
+          onInspectAudit={(flagId) =>
+            onRoute?.({
+              view: "audit",
+              team: team.id,
+              flag: undefined,
+              tab: undefined,
+              params: { teamId: team.id, flagId },
+            })
+          }
+          close={() => {
+            setSelectedId(undefined);
+            onRoute?.({ flag: undefined, tab: undefined });
+          }}
           changed={flags.reload}
         />
       )}
@@ -426,8 +556,16 @@ function CreateFlag({
                   setPayload(initialPayload(e.target.value));
                 }}
               >
-                {["boolean", "string", "number", "json"].map((t) => (
-                  <option key={t}>{t}</option>
+                {[
+                  { value: "boolean", label: "boolean" },
+                  { value: "string", label: "string" },
+                  { value: "int", label: "integer (int)" },
+                  { value: "float", label: "float" },
+                  { value: "json", label: "json" },
+                ].map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
                 ))}
               </Select>
             </Field>

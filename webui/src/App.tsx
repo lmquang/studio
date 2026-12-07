@@ -5,6 +5,7 @@ import {
   BookOpen,
   ChevronRight,
   Flag,
+  GitCompareArrows,
   Layers,
   LogOut,
   Plus,
@@ -19,12 +20,14 @@ import { Flags } from "./Flags";
 import {
   Companies,
   CompanyForm,
-  Flagsets,
   NewTeam,
   TeamSettings,
 } from "./Administration";
+import { Flagsets } from "./Flagsets";
+import { FlagsetCompare } from "./FlagsetCompare";
 import { Audit } from "./Audit";
 import { canEdit } from "./payload";
+import { formatRoute, useRoute } from "./route";
 import type { Flagset, Me, Team } from "./types";
 
 export default function App() {
@@ -91,10 +94,8 @@ function Workspace({
   mono: boolean;
   changed: () => void;
 }) {
-  const [view, setView] = useState(
-    () => window.location.hash.slice(1) || "flags",
-  );
-  const [teamId, setTeamId] = useState("");
+  const { route, update } = useRoute();
+  const view = route.view;
   const [newTeam, setNewTeam] = useState(false);
   const [onboard, setOnboard] = useState(false);
   const [error, setError] = useState("");
@@ -102,7 +103,8 @@ function Workspace({
     () => api<Team[]>("/teams"),
     [me.user.id, me.company?.companyId],
   );
-  const team = teams.data?.find((t) => t.id === teamId) ?? teams.data?.[0];
+  const team =
+    teams.data?.find((t) => t.id === route.team) ?? teams.data?.[0];
   const flagsets = useResource(
     () =>
       team ? api<Flagset[]>(`/teams/${team.id}/flagsets`) : Promise.resolve([]),
@@ -114,11 +116,6 @@ function Workspace({
     : me.membership?.find((t) => t.teamId === team?.id)?.role;
   const edit = canEdit(role);
   const admin = role === "admin";
-  useEffect(() => {
-    const onHash = () => setView(window.location.hash.slice(1) || "flags");
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
   function refresh() {
     teams.reload();
     flagsets.reload();
@@ -134,7 +131,10 @@ function Workspace({
   return (
     <div className="app">
       <aside>
-        <a href="#flags" className="brand">
+        <a
+          href={formatRoute({ view: "flags", team: team?.id, params: {} })}
+          className="brand"
+        >
           <Zap size={21} /> GO Feature Flag <span>STUDIO</span>
         </a>
         <div className="workspace-label">
@@ -145,7 +145,14 @@ function Workspace({
           <Select
             aria-label="Select team"
             value={team?.id ?? ""}
-            onChange={(e) => setTeamId(e.target.value)}
+            onChange={(e) =>
+              update({
+                team: e.target.value,
+                flag: undefined,
+                tab: undefined,
+                params: {},
+              })
+            }
           >
             {!teams.data?.length && <option value="">No teams</option>}
             {teams.data?.map((t) => (
@@ -164,11 +171,16 @@ function Workspace({
           {[
             { id: "flags", icon: Flag, label: "Feature flags" },
             { id: "flagsets", icon: Layers, label: "Flagsets" },
+            { id: "compare", icon: GitCompareArrows, label: "Compare & promote" },
             { id: "audit", icon: Activity, label: "Audit log" },
             { id: "team", icon: Settings, label: "Team settings" },
             { id: "companies", icon: Shield, label: "Companies" },
           ].map(({ id, icon: Icon, label }) => (
-            <a key={id} href={`#${id}`} className={view === id ? "active" : ""}>
+            <a
+              key={id}
+              href={formatRoute({ view: id, team: team?.id, params: {} })}
+              className={view === id ? "active" : ""}
+            >
               <Icon size={18} />
               {label}
             </a>
@@ -228,7 +240,12 @@ function Workspace({
             </div>
           )}
           {view === "audit" ? (
-            <Audit teams={teams.data ?? []} />
+            <Audit
+              teams={teams.data ?? []}
+              flagsets={flagsets.data ?? []}
+              route={route}
+              onRoute={update}
+            />
           ) : view === "companies" ? (
             <Companies me={me} mono={mono} changed={changed} />
           ) : teams.loading ? (
@@ -244,6 +261,15 @@ function Workspace({
             </Empty>
           ) : flagsets.loading ? (
             <Loading />
+          ) : view === "compare" ? (
+            <FlagsetCompare
+              key={team.id}
+              team={team}
+              flagsets={flagsets.data ?? []}
+              editable={edit}
+              route={route}
+              onRoute={update}
+            />
           ) : view === "flagsets" ? (
             <Flagsets
               key={team.id}
@@ -252,6 +278,15 @@ function Workspace({
               edit={edit}
               admin={admin}
               reload={flagsets.reload}
+              onInspectAudit={(flagsetId) =>
+                update({
+                  view: "audit",
+                  team: team.id,
+                  flag: undefined,
+                  tab: undefined,
+                  params: { teamId: team.id, flagsetId },
+                })
+              }
             />
           ) : view === "team" ? (
             <TeamSettings
@@ -270,6 +305,8 @@ function Workspace({
               team={team}
               flagsets={flagsets.data ?? []}
               editable={edit}
+              route={route}
+              onRoute={update}
             />
           )}
         </main>

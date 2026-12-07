@@ -1,14 +1,6 @@
 import { Select } from "./Select";
 import { useState } from "react";
-import {
-  Plus,
-  Trash2,
-  KeyRound,
-  Eye,
-  EyeOff,
-  Copy,
-  Settings,
-} from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { api } from "./api";
 import {
   Confirm,
@@ -16,15 +8,13 @@ import {
   ErrorBox,
   Field,
   Form,
-  JsonInput,
   Loading,
   Modal,
-  date,
-  objectJSON,
-  pretty,
   useResource,
 } from "./ui";
-import type { APIKey, Company, Flagset, Me, Member, Team } from "./types";
+import type { Company, Me, Member, Team } from "./types";
+
+export { Flagsets } from "./Flagsets";
 
 export function Members({
   path,
@@ -41,8 +31,6 @@ export function Members({
 }) {
   const resource = useResource(() => api<Member[]>(`${path}/members`), [path]);
   const [adding, setAdding] = useState(false);
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState(company ? "member" : "viewer");
   const [remove, setRemove] = useState<Member>();
   const [update, setUpdate] = useState<{ member: Member; role: string }>();
   const roles = company ? ["member", "admin"] : ["viewer", "editor", "admin"];
@@ -114,38 +102,17 @@ export function Members({
         </div>
       )}
       {adding && (
-        <Modal title="Add member" close={() => setAdding(false)}>
-          <Form
-            label="Add member"
-            cancel={() => setAdding(false)}
-            submit={async () => {
-              await api(`${path}/members`, "POST", { email, role });
-              setAdding(false);
-              setEmail("");
-              resource.reload();
-            }}
-          >
-            <p>
-              The user must sign in to Studio first.
-              {!company && " The user must also belong to this company."}
-            </p>
-            <Field label="Email">
-              <input
-                required
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </Field>
-            <Field label="Role">
-              <Select value={role} onChange={(e) => setRole(e.target.value)}>
-                {roles.map((r) => (
-                  <option key={r}>{r}</option>
-                ))}
-              </Select>
-            </Field>
-          </Form>
-        </Modal>
+        <AddMemberModal
+          path={path}
+          company={company}
+          roles={roles}
+          defaultRole={company ? "member" : "viewer"}
+          close={() => setAdding(false)}
+          done={() => {
+            setAdding(false);
+            resource.reload();
+          }}
+        />
       )}
       {remove && (
         <Confirm
@@ -182,342 +149,89 @@ export function Members({
   );
 }
 
-export function Flagsets({
-  team,
-  sets,
-  edit,
-  admin,
-  reload,
-}: {
-  team: Team;
-  sets: Flagset[];
-  edit: boolean;
-  admin: boolean;
-  reload: () => void;
-}) {
-  const [create, setCreate] = useState(false);
-  const [selected, setSelected] = useState<Flagset>();
-  const [remove, setRemove] = useState<Flagset>();
-  return (
-    <>
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">CONFIGURATION / {team.name}</span>
-          <h1>Flagsets</h1>
-          <p>Isolated flag collections, connected to your relay proxies.</p>
-        </div>
-        <button
-          className="primary"
-          disabled={!edit}
-          onClick={() => setCreate(true)}
-        >
-          <Plus size={16} /> Create flagset
-        </button>
-      </div>
-      <div className="card-grid">
-        {sets.map((f) => (
-          <article className="panel flagset-card" key={f.id}>
-            <div className="section-heading">
-              <h2>{f.name}</h2>
-              <span className="tag">Flagset</span>
-            </div>
-            <p>{f.description || "No description"}</p>
-            <div className="flagset-counts">
-              <span>
-                <strong>{f.flagCount}</strong>flags
-              </span>
-              <span>
-                <strong>{f.enabledFlagCount}</strong>enabled
-              </span>
-              <span>
-                <strong>{f.apiKeyCount}</strong>keys
-              </span>
-            </div>
-            <div className="actions">
-              <button onClick={() => setSelected(f)}>
-                <Settings size={16} /> Settings & keys
-              </button>
-              <button
-                aria-label={`Delete flagset ${f.name}`}
-                disabled={!admin}
-                onClick={() => setRemove(f)}
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
-      {!sets.length && (
-        <Empty title="Create your first flagset">
-          <p>
-            Use separate flagsets for production and staging, or for independent
-            applications.
-          </p>
-        </Empty>
-      )}
-      {create && (
-        <FlagsetForm team={team} close={() => setCreate(false)} done={reload} />
-      )}
-      {selected && (
-        <Modal
-          title={`${selected.name} settings`}
-          close={() => setSelected(undefined)}
-        >
-          <FlagsetSettings
-            id={selected.id}
-            admin={admin}
-            edit={edit}
-            changed={reload}
-          />
-        </Modal>
-      )}
-      {remove && (
-        <Confirm
-          title="Delete flagset"
-          message={`Delete “${remove.name}”, all its flags, history, and relay-proxy keys?`}
-          action={async () => {
-            await api(`/flagsets/${remove.id}`, "DELETE");
-            reload();
-          }}
-          close={() => setRemove(undefined)}
-        />
-      )}
-    </>
-  );
-}
-function FlagsetForm({
-  team,
-  existing,
+function AddMemberModal({
+  path,
+  company,
+  roles,
+  defaultRole,
   close,
   done,
-  admin = true,
 }: {
-  team?: Team;
-  existing?: Flagset;
+  path: string;
+  company: boolean;
+  roles: string[];
+  defaultRole: string;
   close: () => void;
   done: () => void;
-  admin?: boolean;
 }) {
-  const [name, setName] = useState(existing?.name ?? "");
-  const [description, setDescription] = useState(existing?.description ?? "");
-  const [enrichment, setEnrichment] = useState(
-    pretty(existing?.evaluationContextEnrichment ?? {}),
+  const candidates = useResource(
+    () =>
+      company
+        ? Promise.resolve<Member[]>([])
+        : api<Member[]>(`${path}/addable-members`),
+    [path, company],
   );
-  const [context, setContext] = useState(
-    pretty(
-      existing?.defaultTestingEvaluationContext ?? {
-        targetingKey: "user-123",
-        attributes: {},
-      },
-    ),
-  );
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState(defaultRole);
+  const hasCandidates = !company && (candidates.data?.length ?? 0) > 0;
+  const selectedEmail = email || candidates.data?.[0]?.email || "";
   return (
-    <Form
-      disabled={!admin}
-      label={existing ? "Save flagset" : "Create flagset"}
-      cancel={existing ? undefined : close}
-      submit={async () => {
-        await api(
-          existing ? `/flagsets/${existing.id}` : `/teams/${team!.id}/flagsets`,
-          existing ? "PATCH" : "POST",
-          {
-            name,
-            description,
-            evaluationContextEnrichment: objectJSON(enrichment),
-            defaultTestingEvaluationContext: objectJSON(context),
-          },
-        );
-        done();
-        if (!existing) close();
-      }}
-    >
-      <Field label="Name">
-        <input
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </Field>
-      <Field label="Description">
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </Field>
-      <JsonInput
-        label="Evaluation context enrichment"
-        value={enrichment}
-        onChange={setEnrichment}
-        rows={5}
-      />
-      <p className="hint">
-        Merged into every evaluation; enrichment wins on key collision.
-      </p>
-      <JsonInput
-        label="Default test context"
-        value={context}
-        onChange={setContext}
-        rows={5}
-      />
-    </Form>
-  );
-}
-function FlagsetSettings({
-  id,
-  admin,
-  edit,
-  changed,
-}: {
-  id: string;
-  admin: boolean;
-  edit: boolean;
-  changed: () => void;
-}) {
-  const resource = useResource(() => api<Flagset>(`/flagsets/${id}`), [id]);
-  return (
-    <>
-      <ErrorBox error={resource.error} />
-      {resource.loading ? (
-        <Loading />
-      ) : (
-        resource.data && (
-          <FlagsetForm
-            key={pretty(resource.data)}
-            existing={resource.data}
-            admin={admin}
-            close={() => {}}
-            done={() => {
-              resource.reload();
-              changed();
-            }}
-          />
-        )
-      )}
-      <section>
-        <h3>
-          <KeyRound size={18} /> Relay-proxy API keys
-        </h3>
-        {edit ? (
-          <Keys id={id} admin={admin} changed={changed} />
+    <Modal title="Add member" close={close}>
+      <Form
+        label="Add member"
+        cancel={close}
+        submit={async () => {
+          await api(`${path}/members`, "POST", {
+            email: hasCandidates ? selectedEmail : email,
+            role,
+          });
+          done();
+        }}
+      >
+        <p>
+          The user must sign in to Studio first.
+          {!company && " The user must also belong to this company."}
+        </p>
+        {hasCandidates ? (
+          <Field label="Company member">
+            <Select
+              required
+              value={selectedEmail}
+              onChange={(e) => setEmail(e.target.value)}
+            >
+              {candidates.data!.map((m) => (
+                <option key={m.userId} value={m.email}>
+                  {m.name ? `${m.name} (${m.email})` : m.email}
+                </option>
+              ))}
+            </Select>
+          </Field>
         ) : (
-          <p className="notice">
-            Viewer access cannot read relay-proxy credentials. Ask a team editor
-            or admin.
-          </p>
-        )}
-      </section>
-    </>
-  );
-}
-function Keys({
-  id,
-  admin,
-  changed,
-}: {
-  id: string;
-  admin: boolean;
-  changed: () => void;
-}) {
-  const resource = useResource(
-    () => api<APIKey[]>(`/flagsets/${id}/api-keys`),
-    [id],
-  );
-  const [label, setLabel] = useState("");
-  const [remove, setRemove] = useState<APIKey>();
-  return (
-    <>
-      <p className="warning">
-        These keys grant relay-proxy access outside Studio's user roles. Keep
-        them secret.
-      </p>
-      <ErrorBox error={resource.error} />
-      {resource.data?.map((k) => (
-        <KeyRow key={k.id} item={k} admin={admin} revoke={() => setRemove(k)} />
-      ))}
-      {admin && (
-        <Form
-          label="Create key"
-          submit={async () => {
-            await api(`/flagsets/${id}/api-keys`, "POST", { label });
-            setLabel("");
-            resource.reload();
-            changed();
-          }}
-        >
-          <Field label="Key label">
+          <Field
+            label="Email"
+            hint={
+              !company && !candidates.loading
+                ? "All current company members are already on this team, or enter an email directly."
+                : undefined
+            }
+          >
             <input
               required
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              placeholder="relay-proxy-production"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
           </Field>
-        </Form>
-      )}
-      {remove && (
-        <Confirm
-          title="Revoke API key"
-          message={`Revoke “${remove.label}”? Connected relay proxies will lose access.`}
-          action={async () => {
-            await api(`/flagsets/${id}/api-keys/${remove.id}`, "DELETE");
-            resource.reload();
-            changed();
-          }}
-          close={() => setRemove(undefined)}
-        />
-      )}
-    </>
-  );
-}
-function KeyRow({
-  item,
-  admin,
-  revoke,
-}: {
-  item: APIKey;
-  admin: boolean;
-  revoke: () => void;
-}) {
-  const [show, setShow] = useState(false);
-  const [copied, setCopied] = useState("");
-  return (
-    <div className="key-row">
-      <strong>{item.label}</strong>
-      <code>{show ? item.apiKey : "••••••••••••••••••••••••••••"}</code>
-      <small>{date(item.createdAt)}</small>
-      <div className="actions">
-        <button
-          aria-label={`${show ? "Hide" : "Reveal"} ${item.label}`}
-          onClick={() => setShow(!show)}
-        >
-          {show ? <EyeOff size={16} /> : <Eye size={16} />}
-        </button>
-        <button
-          aria-label={`Copy ${item.label}`}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(item.apiKey);
-              setCopied("Copied");
-            } catch {
-              setCopied(
-                "Copy unavailable. Reveal the key and copy it manually.",
-              );
-            }
-          }}
-        >
-          <Copy size={16} />
-        </button>
-        <button
-          disabled={!admin}
-          aria-label={`Revoke ${item.label}`}
-          onClick={revoke}
-        >
-          <Trash2 size={16} />
-        </button>
-        <small role="status">{copied}</small>
-      </div>
-    </div>
+        )}
+        <Field label="Role">
+          <Select value={role} onChange={(e) => setRole(e.target.value)}>
+            {roles.map((r) => (
+              <option key={r}>{r}</option>
+            ))}
+          </Select>
+        </Field>
+      </Form>
+    </Modal>
   );
 }
 
@@ -606,9 +320,15 @@ export function NewTeam({
   close: () => void;
   done: () => void;
 }) {
+  const members = useResource(
+    () => api<Member[]>(`/companies/${companyId}/members`),
+    [companyId],
+  );
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [email, setEmail] = useState("");
+  const hasMembers = (members.data?.length ?? 0) > 0;
+  const adminEmail = email || members.data?.[0]?.email || "";
   return (
     <Modal title="Create team" close={close}>
       <Form
@@ -618,7 +338,7 @@ export function NewTeam({
           await api(`/companies/${companyId}/teams`, "POST", {
             name,
             description,
-            adminEmail: email,
+            adminEmail: hasMembers ? adminEmail : email,
           });
           done();
           close();
@@ -637,17 +357,36 @@ export function NewTeam({
             onChange={(e) => setDescription(e.target.value)}
           />
         </Field>
-        <Field
-          label="First team admin email"
-          hint="An existing member of this company."
-        >
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </Field>
+        {hasMembers ? (
+          <Field
+            label="First team admin"
+            hint="An existing member of this company."
+          >
+            <Select
+              required
+              value={adminEmail}
+              onChange={(e) => setEmail(e.target.value)}
+            >
+              {members.data!.map((m) => (
+                <option key={m.userId} value={m.email}>
+                  {m.name ? `${m.name} (${m.email})` : m.email}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : (
+          <Field
+            label="First team admin email"
+            hint="An existing member of this company."
+          >
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+        )}
       </Form>
     </Modal>
   );

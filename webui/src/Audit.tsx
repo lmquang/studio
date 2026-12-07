@@ -5,24 +5,42 @@ import {
   Empty,
   ErrorBox,
   Field,
-  Json,
   Loading,
   Modal,
   Pager,
   date,
   useResource,
 } from "./ui";
-import type { Audit as AuditEntry, Page, Team } from "./types";
-export function Audit({ teams }: { teams: Team[] }) {
-  const [team, setTeam] = useState("");
-  const [action, setAction] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [flagId, setFlagId] = useState("");
+import { DiffView } from "./DiffView";
+import type { RouteState } from "./route";
+import type { Audit as AuditEntry, Flagset, Page, Team } from "./types";
+export function Audit({
+  teams,
+  flagsets = [],
+  route,
+  onRoute,
+}: {
+  teams: Team[];
+  flagsets?: Flagset[];
+  route?: RouteState;
+  onRoute?: (
+    patch: Partial<RouteState> | ((current: RouteState) => RouteState),
+    replace?: boolean,
+  ) => void;
+}) {
+  const [team, setTeam] = useState(route?.params.teamId ?? "");
+  const [flagsetId, setFlagsetId] = useState(route?.params.flagsetId ?? "");
+  const [actorId, setActorId] = useState(route?.params.actorId ?? "");
+  const [action, setAction] = useState(route?.params.action ?? "");
+  const [from, setFrom] = useState(route?.params.from ?? "");
+  const [to, setTo] = useState(route?.params.to ?? "");
+  const [flagId, setFlagId] = useState(route?.params.flagId ?? "");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<AuditEntry>();
   const params = new URLSearchParams({
     teamId: team,
+    flagsetId,
+    actorId,
     action,
     flagId,
     page: String(page),
@@ -34,9 +52,16 @@ export function Audit({ teams }: { teams: Team[] }) {
     () => request<Page<AuditEntry>>(`/audit?${params}`),
     [params.toString()],
   );
-  const filter = (setter: (s: string) => void, v: string) => {
+  const filter = (key: string, setter: (s: string) => void, v: string) => {
     setter(v);
     setPage(1);
+    onRoute?.(
+      (current) => ({
+        ...current,
+        params: { ...current.params, [key]: v },
+      }),
+      true,
+    );
   };
   return (
     <>
@@ -51,7 +76,7 @@ export function Audit({ teams }: { teams: Team[] }) {
         <Field label="Team">
           <Select
             value={team}
-            onChange={(e) => filter(setTeam, e.target.value)}
+            onChange={(e) => filter("teamId", setTeam, e.target.value)}
           >
             <option value="">All accessible teams</option>
             {teams.map((t) => (
@@ -61,10 +86,27 @@ export function Audit({ teams }: { teams: Team[] }) {
             ))}
           </Select>
         </Field>
+        {flagsets.length > 0 && (
+          <Field label="Flagset">
+            <Select
+              value={flagsetId}
+              onChange={(e) =>
+                filter("flagsetId", setFlagsetId, e.target.value)
+              }
+            >
+              <option value="">All flagsets</option>
+              {flagsets.map((fs) => (
+                <option key={fs.id} value={fs.id}>
+                  {fs.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field label="Action">
           <Select
             value={action}
-            onChange={(e) => filter(setAction, e.target.value)}
+            onChange={(e) => filter("action", setAction, e.target.value)}
           >
             <option value="">All actions</option>
             {["create", "update", "delete", "rollback"].map((a) => (
@@ -76,20 +118,27 @@ export function Audit({ teams }: { teams: Team[] }) {
           <input
             type="datetime-local"
             value={from}
-            onChange={(e) => filter(setFrom, e.target.value)}
+            onChange={(e) => filter("from", setFrom, e.target.value)}
           />
         </Field>
         <Field label="To">
           <input
             type="datetime-local"
             value={to}
-            onChange={(e) => filter(setTo, e.target.value)}
+            onChange={(e) => filter("to", setTo, e.target.value)}
           />
         </Field>
         <Field label="Flag ID">
           <input
             value={flagId}
-            onChange={(e) => filter(setFlagId, e.target.value)}
+            onChange={(e) => filter("flagId", setFlagId, e.target.value)}
+            placeholder="Optional UUID"
+          />
+        </Field>
+        <Field label="Actor ID">
+          <input
+            value={actorId}
+            onChange={(e) => filter("actorId", setActorId, e.target.value)}
             placeholder="Optional UUID"
           />
         </Field>
@@ -150,16 +199,12 @@ export function Audit({ teams }: { teams: Team[] }) {
           <p>
             {selected.actorEmail} · {date(selected.occurredAt)}
           </p>
-          <div className="comparison">
-            <div>
-              <h3>Before</h3>
-              <Json value={selected.before ?? null} />
-            </div>
-            <div>
-              <h3>After</h3>
-              <Json value={selected.after ?? null} />
-            </div>
-          </div>
+          <DiffView
+            before={selected.before ?? null}
+            after={selected.after ?? null}
+            beforeLabel="Before"
+            afterLabel="After"
+          />
         </Modal>
       )}
     </>

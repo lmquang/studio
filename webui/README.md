@@ -35,11 +35,11 @@ These are development-only credentials. The Keycloak administration console (`ht
 2. Create a team, assigning an existing company member (possibly yourself) as its first admin.
 3. In **Flagsets**, create a collection such as `production` or `staging`. These are independent collections, not synchronized environments.
 4. In **Feature flags**, create a boolean, string, numeric or JSON flag. Its key and value type are immutable after creation.
-5. Edit variations, ordered targeting queries, single-variation outcomes, percentage splits and progressive rollouts. **Advanced JSON** exposes GOFF's full payload, including scheduled rollouts, experimentation windows, metadata and bucketing. The server is the authority for validation.
-6. Review the current/proposed configuration and publish with a comment. **Test evaluation** runs the saved version through the real backend engine, not unpublished edits.
-7. Use **History** to inspect versions and restore a previous payload as a new version. The enabled/disabled state is managed separately.
-8. Connect your relay proxy using **Flagsets → Settings & keys**. Editors may read keys; only admins create/revoke them. Keys are masked until revealed and never persisted in browser storage.
-9. Manage explicit team access in **Team settings**, company roles in **Companies**, and inspect changes in **Audit log**.
+5. Edit variations (including in-place key renaming), visual targeting rules (`nikunjy/rules` builder, raw expression, or `JSONLogic`), single-variation outcomes, percentage splits, progressive rollouts, scheduled rollouts, experimentation windows, bucketing key, event tracking, and metadata. **Advanced JSON** remains available for direct payload editing. The server is the authority for validation.
+6. Review the unified line diff and semantic summary and publish with a comment. **Test evaluation** runs the saved version through the real backend engine, not unpublished edits. **Use in code** provides OpenFeature SDK and OFREP snippets.
+7. Use **History** to inspect line diffs between versions and restore a previous payload as a new version. The enabled/disabled state is managed separately.
+8. Connect your relay proxy using **Flagsets → Settings & keys** (copyable Flagset UUID and `goff-proxy.yaml` snippet). Editors may read keys; only admins create/revoke them. Keys are masked until revealed and never persisted in browser storage.
+9. Compare two flagsets and promote payloads in **Compare & promote**, manage explicit team access in **Team settings**, company roles in **Companies**, and inspect changes in **Audit log**.
 
 Viewers cannot mutate configuration. Company admins inherit team admin access. The backend enforces all authorization; disabled controls are only a usability aid. Destructive actions require confirmation and live serving changes are explained explicitly.
 
@@ -61,9 +61,9 @@ cd webui && npm run dev       # UI only; configure/start API separately
 
 ## Scope and current limitations
 
-This is a first functional management UI over the APIs already implemented, **not parity with every feature-flag SaaS**. No billing, approval workflows, reusable segment service, experiment analytics, live evaluation telemetry, cross-environment promotion, webhooks or SDK installation automation has been added. GOFF experimentation payloads configure time windows; they are not an A/B statistical analysis service.
+This is a first functional management UI over the APIs already implemented, **not parity with every feature-flag SaaS**. No billing, approval workflows, reusable segment service, experiment analytics, live evaluation telemetry, or webhooks has been added. GOFF experimentation payloads configure time windows; they are not an A/B statistical analysis service.
 
-Advanced scheduled/experimentation/query-format settings use JSON rather than dedicated visual forms. History comparison shows complete side-by-side payloads, not a line diff. Audit filter inputs cover team/action/time/flag; backend access controls restrict results.
+Cross-flagset comparison inspects flag summary metadata first and loads full payloads on promote/review. Audit filter inputs cover team/flagset/action/time/flag/actor; backend access controls restrict results.
 
 Before publishing, the UI checks whether the flag version has changed since editing started. The API does not yet offer atomic compare-and-swap/ETag writes: simultaneous publishes can still race after that check. Coordinate edits until optimistic concurrency is implemented server-side.
 
