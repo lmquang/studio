@@ -1,6 +1,6 @@
 # Studio Web UI
 
-A React + TypeScript interface for the existing Studio management API. UI copy and documentation are in English.
+A React + TypeScript interface for the existing Studio management API. UI copy and documentation are in English. For step-by-step usage instructions across every screen, see [../docs/user-guide.md](../docs/user-guide.md).
 
 ## Local development
 
@@ -51,6 +51,7 @@ make web-build                # typecheck + production build
 make web-test                 # Vitest transport, payload and component tests
 cd webui && npm ci            # reproducible dependency installation
 cd webui && npm run dev       # UI only; configure/start API separately
+cd webui && npm run dev:mock  # UI preview with in-memory mock data (no backend/login)
 ```
 
 `GOFF_MGMT_SERVER_PORT` controls the API target used by Vite. UI port 5173 is strict to avoid silently changing the registered callback. API-only script flags remain available via `ARGS`; `--rebuild-infra` deletes the development database volume. Do not use it on data you want to keep.

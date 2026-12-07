@@ -1,6 +1,12 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import App from "./App";
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal ??= vi.fn();
+  HTMLDialogElement.prototype.close ??= vi.fn();
+});
 
 vi.mock("./api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api")>()),
@@ -20,4 +26,12 @@ it("links API reference to the current origin instead of a development hostname"
   const link = await screen.findByRole("link", { name: "API reference" });
   expect(link.getAttribute("href")).toBe("/swagger/index.html");
   expect(new URL((link as HTMLAnchorElement).href).origin).toBe(window.location.origin);
+});
+
+it("opens the in-app user guide modal from the sidebar", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const btn = await screen.findByRole("button", { name: "User guide" });
+  await user.click(btn);
+  expect(screen.getByText("Studio User Guide")).toBeTruthy();
 });

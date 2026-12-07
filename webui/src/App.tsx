@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Flag,
   GitCompareArrows,
+  HelpCircle,
   Layers,
   LogOut,
   Plus,
@@ -26,6 +27,7 @@ import {
 import { Flagsets } from "./Flagsets";
 import { FlagsetCompare } from "./FlagsetCompare";
 import { Audit } from "./Audit";
+import { UserGuide } from "./UserGuide";
 import { canEdit } from "./payload";
 import { formatRoute, useRoute } from "./route";
 import type { Flagset, Me, Team } from "./types";
@@ -98,6 +100,7 @@ function Workspace({
   const view = route.view;
   const [newTeam, setNewTeam] = useState(false);
   const [onboard, setOnboard] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [error, setError] = useState("");
   const teams = useResource(
     () => api<Team[]>("/teams"),
@@ -187,6 +190,13 @@ function Workspace({
           ))}
         </nav>
         <div className="sidebar-bottom">
+          <button
+            type="button"
+            className="subtle"
+            onClick={() => setShowGuide(true)}
+          >
+            <HelpCircle size={17} /> User guide
+          </button>
           <a
             href="/swagger/index.html"
             target="_blank"
@@ -324,6 +334,7 @@ function Workspace({
       {onboard && (
         <CompanyForm close={() => setOnboard(false)} done={changed} />
       )}
+      {showGuide && <UserGuide close={() => setShowGuide(false)} />}
     </div>
   );
 }

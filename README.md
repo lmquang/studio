@@ -43,8 +43,8 @@ make dev
 
 Open **http://goff.local:5173** and sign in with the development account
 `admin@local` / `admin`. The UI and API start together with Postgres 18 and Keycloak.
-See the [Web UI guide](webui/README.md) for flag management, roles, commands,
-production hosting and the current feature scope.
+See the [User guide](docs/user-guide.md) for feature instructions and the
+[Web UI guide](webui/README.md) for local commands, mock preview mode, and production hosting.
 
 ## Container images
 
