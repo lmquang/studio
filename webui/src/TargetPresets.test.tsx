@@ -24,6 +24,8 @@ vi.mock("./api", async (importOriginal) => {
 
 beforeAll(() => {
   configure({ asyncUtilTimeout: 5000 });
+  // jsdom does not implement scrollIntoView.
+  HTMLElement.prototype.scrollIntoView = vi.fn();
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute("open", "");
   };
@@ -126,8 +128,8 @@ describe("DB-backed target presets in PayloadEditor", () => {
   });
 
   it("brings the edit form into view when editing from the presets page", async () => {
-    const scrollIntoView = vi.fn();
-    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    const scrollIntoView = vi.mocked(HTMLElement.prototype.scrollIntoView);
+    scrollIntoView.mockClear();
     const user = userEvent.setup();
     render(
       <TargetPresets
