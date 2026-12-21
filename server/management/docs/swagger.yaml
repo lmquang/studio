@@ -100,6 +100,7 @@ definitions:
     - flagset
     - api_key
     - flag
+    - target_preset
     type: string
     x-enum-varnames:
     - AuditTargetCompany
@@ -109,6 +110,7 @@ definitions:
     - AuditTargetFlagset
     - AuditTargetAPIKey
     - AuditTargetFlag
+    - AuditTargetTargetPreset
   model.Company:
     properties:
       createdAt:
@@ -216,6 +218,21 @@ definitions:
         type: string
     required:
     - name
+    type: object
+  model.CreateTargetPresetRequest:
+    properties:
+      description:
+        example: Staff accounts
+        type: string
+      name:
+        example: Internal QA
+        type: string
+      query:
+        example: email ew "@acme.com"
+        type: string
+    required:
+    - name
+    - query
     type: object
   model.CreateTeamRequest:
     properties:
@@ -552,6 +569,27 @@ definitions:
       comment:
         type: string
     type: object
+  model.TargetPreset:
+    properties:
+      createdAt:
+        type: string
+      createdBy:
+        type: string
+      createdByName:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      query:
+        type: string
+      teamId:
+        type: string
+      updatedAt:
+        type: string
+    type: object
   model.Team:
     properties:
       companyId:
@@ -651,6 +689,15 @@ definitions:
         example: viewer
     required:
     - role
+    type: object
+  model.UpdateTargetPresetRequest:
+    properties:
+      description:
+        type: string
+      name:
+        type: string
+      query:
+        type: string
     type: object
   model.UpdateTeamRequest:
     properties:
@@ -2065,6 +2112,122 @@ paths:
       summary: Create a company during onboarding (user without a company)
       tags:
       - onboarding
+  /target-presets/{id}:
+    delete:
+      parameters:
+      - description: target preset id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: no valid session
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+      summary: Delete a target preset (team editor)
+      tags:
+      - target-presets
+    get:
+      parameters:
+      - description: target preset id
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.TargetPreset'
+              type: object
+        "401":
+          description: no valid session
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "403":
+          description: insufficient role
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "404":
+          description: not found, or a malformed id
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+      summary: Get a target preset
+      tags:
+      - target-presets
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: target preset id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: fields to update
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.UpdateTargetPresetRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.TargetPreset'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "401":
+          description: no valid session
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "409":
+          description: target preset name already used in the team
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "413":
+          description: body larger than 256 KiB
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+      summary: Update a target preset (team editor)
+      tags:
+      - target-presets
   /teams:
     get:
       produces:
@@ -2694,4 +2857,95 @@ paths:
       summary: List the distinct tags used across a team's flags
       tags:
       - flags
+  /teams/{teamId}/target-presets:
+    get:
+      parameters:
+      - description: team id
+        in: path
+        name: teamId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.APIResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.TargetPreset'
+                  type: array
+              type: object
+        "401":
+          description: no valid session
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "403":
+          description: insufficient role
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "404":
+          description: not found, or a malformed id
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+      summary: List target presets of a team
+      tags:
+      - target-presets
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: team id
+        in: path
+        name: teamId
+        required: true
+        type: string
+      - description: target preset
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.CreateTargetPresetRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/model.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.TargetPreset'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "401":
+          description: no valid session
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "409":
+          description: target preset name already used in the team
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+        "413":
+          description: body larger than 256 KiB
+          schema:
+            $ref: '#/definitions/model.APIResponse'
+      summary: Create a target preset under a team (team editor)
+      tags:
+      - target-presets
 swagger: "2.0"

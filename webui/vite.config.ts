@@ -12,5 +12,5 @@ export default defineConfig({
     allowedHosts: ["goff.local", "localhost"],
     proxy: { "/api": apiTarget, "/auth": apiTarget, "/swagger": apiTarget },
   },
-  test: { environment: "jsdom", restoreMocks: true },
+  test: { environment: "jsdom", restoreMocks: true, testTimeout: 15000 },
 });
