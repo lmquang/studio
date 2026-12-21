@@ -18,23 +18,25 @@ import (
 )
 
 type Handlers struct {
-	Auth       *handler.AuthHandler
-	Companies  *handler.CompanyHandler
-	Teams      *handler.TeamHandler
-	Flagsets   *handler.FlagsetHandler
-	Flags      *handler.FlagHandler
-	Versions   *handler.VersionHandler
-	Audit      *handler.AuditHandler
-	Onboarding *handler.OnboardingHandler
-	Config     *handler.ConfigHandler
+	Auth          *handler.AuthHandler
+	Companies     *handler.CompanyHandler
+	Teams         *handler.TeamHandler
+	Flagsets      *handler.FlagsetHandler
+	Flags         *handler.FlagHandler
+	TargetPresets *handler.TargetPresetHandler
+	Versions      *handler.VersionHandler
+	Audit         *handler.AuditHandler
+	Onboarding    *handler.OnboardingHandler
+	Config        *handler.ConfigHandler
 }
 
 type Services struct {
-	Auth      *service.AuthService
-	Companies *service.CompanyService
-	Teams     *service.TeamService
-	Flagsets  *service.FlagsetService
-	Flags     *service.FlagService
+	Auth          *service.AuthService
+	Companies     *service.CompanyService
+	Teams         *service.TeamService
+	Flagsets      *service.FlagsetService
+	Flags         *service.FlagService
+	TargetPresets *service.TargetPresetService
 }
 
 func New(cfg config.Config, log *slog.Logger, h Handlers, s Services) *echo.Echo {
@@ -142,6 +144,7 @@ func New(cfg config.Config, log *slog.Logger, h Handlers, s Services) *echo.Echo
 	registerTeamRoutes(api, h, s)
 	registerFlagsetRoutes(api, h, s)
 	registerFlagRoutes(api, h, s)
+	registerTargetPresetRoutes(api, h, s)
 	registerVersionRoutes(api, h, s)
 	api.GET("/audit", h.Audit.List)
 

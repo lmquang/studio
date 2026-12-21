@@ -1,11 +1,25 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { PayloadEditor } from "./PayloadEditor";
 import { initialPayload } from "./payload";
-import { resetMemoryPresets } from "./presets";
+import { mockRequest, resetMockStore } from "./mockApi";
 import { Form } from "./ui";
+
+vi.mock("./api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./api")>();
+  return {
+    ...actual,
+    request: vi.fn((path: string, method?: string, body?: unknown) =>
+      mockRequest(path, method, body),
+    ),
+    api: vi.fn(async (path: string, method?: string, body?: unknown) => {
+      const res = await mockRequest<{ data: unknown }>(path, method, body);
+      return res?.data;
+    }),
+  };
+});
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -17,28 +31,33 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  resetMemoryPresets();
+  resetMockStore();
 });
 
 afterEach(cleanup);
 
-function Harness({ teamId = "team-a" }: { teamId?: string }) {
+const TEAM_ID = "0194f000-0000-7000-8000-000000000020";
+
+function Harness() {
   const [value, change] = useState(initialPayload("boolean"));
   return (
     <Form submit={async () => {}}>
-      <PayloadEditor value={value} teamId={teamId} change={change} />
+      <PayloadEditor value={value} teamId={TEAM_ID} change={change} />
       <output data-testid="payload">{JSON.stringify(value)}</output>
     </Form>
   );
 }
 
-describe("target presets in PayloadEditor", () => {
-  it("creates a preset, applies it, and keeps the flag rule isolated when the preset is later edited or deleted", async () => {
+describe("DB-backed target presets in PayloadEditor", () => {
+  it("creates a preset via API, applies it, and keeps the flag rule isolated when edited or deleted", async () => {
     const user = userEvent.setup();
     render(<Harness />);
 
     await user.click(screen.getByRole("button", { name: /Manage presets/i }));
     const modal = screen.getByRole("dialog");
+
+    // Seeded presets load from API
+    expect(await within(modal).findByText("Saved presets (2)")).toBeTruthy();
 
     // Validation error when empty
     await user.click(within(modal).getByRole("button", { name: /Save preset/i }));
@@ -46,69 +65,68 @@ describe("target presets in PayloadEditor", () => {
       "Preset name is required.",
     );
 
-    // Create preset using QueryBuilder
-    await user.type(within(modal).getByLabelText("Preset name"), "Internal QA");
+    // Create a new preset using QueryBuilder
+    await user.type(within(modal).getByLabelText("Preset name"), "VIP Accounts");
     await user.type(
       within(modal).getByLabelText("Preset description"),
-      "Staff emails",
+      "Enterprise orgs",
     );
-    await user.type(within(modal).getByLabelText("Query attribute"), "email");
+    await user.type(within(modal).getByLabelText("Query attribute"), "tier");
     await user.type(
       within(modal).getByLabelText("Condition 1 value"),
-      "qa@acme.com",
+      "enterprise",
     );
     await user.click(within(modal).getByRole("button", { name: /Save preset/i }));
-    expect(within(modal).getByText("Saved presets (1)")).toBeTruthy();
+    expect(await within(modal).findByText("Saved presets (3)")).toBeTruthy();
 
-    // Reject duplicate preset name
-    await user.type(within(modal).getByLabelText("Preset name"), "internal qa");
+    // Reject duplicate preset name from API (409)
+    await user.type(within(modal).getByLabelText("Preset name"), "vip accounts");
     await user.type(within(modal).getByLabelText("Query attribute"), "plan");
     await user.type(within(modal).getByLabelText("Condition 1 value"), "pro");
     await user.click(within(modal).getByRole("button", { name: /Save preset/i }));
-    expect(within(modal).getByRole("alert").textContent).toContain(
-      'A preset named "internal qa" already exists.',
-    );
+    expect(await within(modal).findByRole("alert")).toBeTruthy();
 
-    // Apply preset directly from modal
-    await user.click(within(modal).getByRole("button", { name: "Apply" }));
+    // Apply the new preset directly from modal
+    const vipCard = within(modal).getByText("VIP Accounts").closest(".preset-row")! as HTMLElement;
+    await user.click(within(vipCard).getByRole("button", { name: "Apply" }));
     expect(screen.queryByRole("dialog")).toBeNull();
 
     const appliedPayload = JSON.parse(screen.getByTestId("payload").textContent!);
     expect(appliedPayload.targeting).toEqual([
       {
-        name: "Internal QA",
-        query: 'email eq "qa@acme.com"',
+        name: "VIP Accounts",
+        query: 'tier eq "enterprise"',
         variation: "on",
       },
     ]);
 
-    // Re-open presets modal, edit and then delete the preset
+    // Edit and delete preset via API — flag rule stays untouched (copy-on-apply)
     await user.click(screen.getByRole("button", { name: /Manage presets/i }));
     const modal2 = screen.getByRole("dialog");
     await user.click(
-      within(modal2).getByRole("button", { name: "Edit preset Internal QA" }),
+      within(modal2).getByRole("button", { name: "Edit preset VIP Accounts" }),
     );
     const valInput = within(modal2).getByLabelText("Condition 1 value");
     await user.clear(valInput);
-    await user.type(valInput, "changed@acme.com");
+    await user.type(valInput, "gold");
     await user.click(
       within(modal2).getByRole("button", { name: /Update preset/i }),
     );
+    await within(modal2).findByText(/Updated preset/);
     await user.click(
-      within(modal2).getByRole("button", { name: "Delete preset Internal QA" }),
+      within(modal2).getByRole("button", { name: "Delete preset VIP Accounts" }),
     );
+    await within(modal2).findByText("Saved presets (2)");
     await user.click(within(modal2).getByRole("button", { name: "Close dialog" }));
 
-    // Flag rule remains completely untouched (copy-on-apply guarantee)
     const afterPayload = JSON.parse(screen.getByTestId("payload").textContent!);
-    expect(afterPayload.targeting[0].query).toBe('email eq "qa@acme.com"');
+    expect(afterPayload.targeting[0].query).toBe('tier eq "enterprise"');
   });
 
-  it("saves an existing targeting rule as a preset and imports presets JSON", async () => {
+  it("saves an existing targeting rule as a preset and imports presets JSON via API", async () => {
     const user = userEvent.setup();
-    render(<Harness teamId="team-b" />);
+    render(<Harness />);
 
-    // Add a targeting rule and fill query
     await user.click(screen.getByRole("button", { name: /Add targeting rule/i }));
     const savePresetBtn = screen.getByRole("button", {
       name: "Save rule 1 as preset",
@@ -119,14 +137,13 @@ describe("target presets in PayloadEditor", () => {
     await user.type(screen.getByLabelText("Condition 1 value"), "FR");
     expect((savePresetBtn as HTMLButtonElement).disabled).toBe(false);
 
-    // Save rule as preset
     await user.click(savePresetBtn);
     const modal = screen.getByRole("dialog");
     expect((within(modal).getByLabelText("Preset name") as HTMLInputElement).value).toBe(
       "rule-1",
     );
     await user.click(within(modal).getByRole("button", { name: /Save preset/i }));
-    expect(within(modal).getByText("Saved presets (1)")).toBeTruthy();
+    expect(await within(modal).findByText("Saved presets (3)")).toBeTruthy();
 
     // Import another preset via JSON
     await user.click(within(modal).getByRole("button", { name: /Import JSON/i }));
@@ -134,13 +151,13 @@ describe("target presets in PayloadEditor", () => {
     await user.type(
       jsonBox,
       JSON.stringify([
-        { name: "Beta Users", query: 'beta eq true', description: "Early access" },
+        { name: "Early Adopters", query: "beta eq true", description: "Opt-in" },
       ])
         .replaceAll("{", "{{")
         .replaceAll("[", "[["),
     );
     await user.click(within(modal).getByRole("button", { name: "Import presets" }));
-    expect(within(modal).getByText("Saved presets (2)")).toBeTruthy();
-    expect(within(modal).getByText("Beta Users")).toBeTruthy();
+    expect(await within(modal).findByText("Saved presets (4)")).toBeTruthy();
+    expect(within(modal).getByText("Early Adopters")).toBeTruthy();
   });
 });

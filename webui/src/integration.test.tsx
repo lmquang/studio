@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { mockRequest, resetMockStore } from "./mockApi";
-import { resetMemoryPresets } from "./presets";
 
 vi.mock("./api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api")>();
@@ -30,7 +29,6 @@ beforeAll(() => {
 
 beforeEach(() => {
   resetMockStore();
-  resetMemoryPresets();
   window.location.hash = "#flags";
 });
 
@@ -128,39 +126,34 @@ describe("end-to-end UI workflows against mock API", () => {
     expect(screen.queryByText("Studio User Guide")).toBeNull();
   });
 
-  it("saves a targeting rule as a preset on one flag and applies it to another flag", async () => {
+  it("creates a shared preset on the Target presets page and applies it to a flag", async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // Open new-checkout (has internal-qa rule) and save it as a preset
-    await user.click((await screen.findAllByRole("button", { name: "new-checkout" }))[0]);
-    const flagDialog = screen.getByRole("dialog");
-    await user.click(
-      within(flagDialog).getByRole("button", { name: "Save rule 1 as preset" }),
-    );
-    const dialogs = screen.getAllByRole("dialog");
-    const presetDialog = dialogs[dialogs.length - 1];
-    await user.click(
-      within(presetDialog).getByRole("button", { name: /Save preset/i }),
-    );
-    await user.click(
-      within(presetDialog).getByRole("button", { name: "Close dialog" }),
-    );
-    await user.click(
-      within(flagDialog).getByRole("button", { name: "Close dialog" }),
-    );
+    // Navigate to dedicated Target presets page
+    await user.click(await screen.findByRole("link", { name: "Target presets" }));
+    expect(await screen.findByText("Internal QA")).toBeTruthy();
 
-    // Open banner-copy (has 0 targeting rules) and apply the saved preset
+    // Create a new shared preset in DB
+    await user.type(screen.getByLabelText("Preset name"), "Canary Ring");
+    await user.type(screen.getByLabelText("Query attribute"), "ring");
+    await user.type(screen.getByLabelText("Condition 1 value"), "canary");
+    await user.click(screen.getByRole("button", { name: /Save preset/i }));
+    expect(await screen.findByText("Canary Ring")).toBeTruthy();
+
+    // Go back to Feature flags, open banner-copy, and apply Canary Ring
+    await user.click(screen.getByRole("link", { name: "Feature flags" }));
     await user.click((await screen.findAllByRole("button", { name: "banner-copy" }))[0]);
     const bannerDialog = screen.getByRole("dialog");
     await user.click(
       within(bannerDialog).getByRole("button", { name: /Manage presets/i }),
     );
-    const dialogs2 = screen.getAllByRole("dialog");
-    const presetDialog2 = dialogs2[dialogs2.length - 1];
-    await user.click(
-      within(presetDialog2).getByRole("button", { name: "Apply" }),
-    );
+    const dialogs = screen.getAllByRole("dialog");
+    const presetDialog = dialogs[dialogs.length - 1];
+    const canaryCard = (await within(presetDialog).findByText("Canary Ring")).closest(
+      ".preset-row",
+    )! as HTMLElement;
+    await user.click(within(canaryCard).getByRole("button", { name: "Apply" }));
 
     // Review diff and publish
     await user.click(

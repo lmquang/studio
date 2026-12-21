@@ -1,7 +1,8 @@
 import { Select } from "./Select";
 import { useEffect, useState } from "react";
 import { Bookmark, Plus, ArrowUp, ArrowDown, Trash2 } from "lucide-react";
-import { ErrorBox, Field, JsonInput, objectJSON, pretty } from "./ui";
+import { api } from "./api";
+import { ErrorBox, Field, JsonInput, objectJSON, pretty, useResource } from "./ui";
 import {
   experimentationStatus,
   fromDatetimeLocal,
@@ -13,13 +14,8 @@ import { ScheduledRolloutEditor } from "./ScheduledRolloutEditor";
 import { QueryBuilder } from "./QueryBuilder";
 import { extractAttributes } from "./query";
 import { TargetPresetsModal } from "./TargetPresetsModal";
-import {
-  loadPresets,
-  ruleFromPreset,
-  savePresets,
-  type TargetPreset,
-} from "./presets";
-import type { Flagset, Payload, Rule } from "./types";
+import { ruleFromPreset } from "./presets";
+import type { Flagset, Payload, Rule, TargetPreset } from "./types";
 
 export function Outcome({
   rule,
@@ -201,30 +197,30 @@ export function PayloadEditor({
   value,
   flagset,
   teamId,
+  editable = true,
   change,
   invalid,
 }: {
   value: Payload;
   flagset?: Flagset;
   teamId?: string;
+  editable?: boolean;
   change: (p: Payload) => void;
   invalid?: (v: boolean) => void;
 }) {
   const suggestedAttributes = extractAttributes(flagset);
-  const presetScope = teamId ?? flagset?.teamId;
-  const [presets, setPresets] = useState<TargetPreset[]>(() =>
-    loadPresets(presetScope),
+  const presetTeamId = teamId ?? flagset?.teamId;
+  const presetsRes = useResource(
+    () =>
+      presetTeamId
+        ? api<TargetPreset[]>(`/teams/${presetTeamId}/target-presets`)
+        : Promise.resolve<TargetPreset[]>([]),
+    [presetTeamId],
   );
+  const presets = presetsRes.data ?? [];
   const [presetModal, setPresetModal] = useState<
     false | { name: string; query: string } | true
   >(false);
-  useEffect(() => {
-    setPresets(loadPresets(presetScope));
-  }, [presetScope]);
-  function persistPresets(next: TargetPreset[]) {
-    setPresets(next);
-    savePresets(presetScope, next);
-  }
   function applyPreset(preset: TargetPreset) {
     change({
       ...value,
@@ -390,20 +386,22 @@ export function PayloadEditor({
                 <div className="section-heading">
                   <strong>Rule {i + 1}</strong>
                   <div className="actions">
-                    <button
-                      type="button"
-                      aria-label={`Save rule ${i + 1} as preset`}
-                      title="Save as target preset"
-                      disabled={!r.query?.trim()}
-                      onClick={() =>
-                        setPresetModal({
-                          name: r.name?.trim() || `rule-${i + 1}`,
-                          query: r.query?.trim() || "",
-                        })
-                      }
-                    >
-                      <Bookmark size={14} />
-                    </button>
+                    {presetTeamId && editable && (
+                      <button
+                        type="button"
+                        aria-label={`Save rule ${i + 1} as preset`}
+                        title="Save as target preset"
+                        disabled={!r.query?.trim()}
+                        onClick={() =>
+                          setPresetModal({
+                            name: r.name?.trim() || `rule-${i + 1}`,
+                            query: r.query?.trim() || "",
+                          })
+                        }
+                      >
+                        <Bookmark size={14} />
+                      </button>
+                    )}
                     <button
                       type="button"
                       aria-label={`Move rule ${i + 1} up`}
@@ -508,22 +506,28 @@ export function PayloadEditor({
                   ))}
                 </Select>
               )}
-              <button
-                type="button"
-                onClick={() => setPresetModal(true)}
-              >
-                <Bookmark size={15} /> Manage presets
-              </button>
+              {presetTeamId && (
+                <button
+                  type="button"
+                  onClick={() => setPresetModal(true)}
+                >
+                  <Bookmark size={15} /> Manage presets
+                </button>
+              )}
             </div>
           </section>
-          {presetModal && (
+          {presetModal && presetTeamId && (
             <TargetPresetsModal
+              teamId={presetTeamId}
               presets={presets}
+              loading={presetsRes.loading}
+              loadError={presetsRes.error}
+              editable={editable}
               attributes={suggestedAttributes}
               initialDraft={
                 typeof presetModal === "object" ? presetModal : undefined
               }
-              onSave={persistPresets}
+              reload={presetsRes.reload}
               onApply={applyPreset}
               close={() => setPresetModal(false)}
             />

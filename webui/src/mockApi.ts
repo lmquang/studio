@@ -10,6 +10,7 @@ import type {
   Me,
   Member,
   Payload,
+  TargetPreset,
   Team,
   Version,
 } from "./types";
@@ -23,6 +24,7 @@ interface MockStore {
   flagsets: Flagset[];
   apiKeys: Record<string, APIKey[]>;
   flags: Flag[];
+  targetPresets: TargetPreset[];
   versions: Record<string, Version[]>;
   audit: Audit[];
   nextAuditId: number;
@@ -385,6 +387,30 @@ function createInitialStore(): MockStore {
       ],
     },
     flags,
+    targetPresets: [
+      {
+        id: "0194f000-0000-7000-8000-000000002001",
+        teamId,
+        name: "Internal QA",
+        description: "Acme staff accounts for early rollout verification",
+        query: 'email ew "@acme.com"',
+        createdBy: "user-admin",
+        createdByName: "Local Admin",
+        createdAt: nowISO(-7 * 86400000),
+        updatedAt: nowISO(-7 * 86400000),
+      },
+      {
+        id: "0194f000-0000-7000-8000-000000002002",
+        teamId,
+        name: "Beta EU",
+        description: "Beta customers in France and Germany",
+        query: 'country in ["FR", "DE"] and plan eq "beta"',
+        createdBy: "user-admin",
+        createdByName: "Local Admin",
+        createdAt: nowISO(-3 * 86400000),
+        updatedAt: nowISO(-3 * 86400000),
+      },
+    ],
     versions,
     audit: [
       {
@@ -816,6 +842,119 @@ export async function mockRequest<T>(
       after: { payload: targetVer.payload },
     });
     return data(flag);
+  }
+
+  const teamPresets = /^\/teams\/([^/]+)\/target-presets$/.exec(pathname);
+  if (teamPresets) {
+    if (method === "GET") {
+      return data(
+        store.targetPresets
+          .filter((p) => p.teamId === teamPresets[1])
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      );
+    }
+    if (method === "POST") {
+      const input = body as { name?: string; description?: string; query?: string };
+      const name = (input.name ?? "").trim();
+      const query = (input.query ?? "").trim();
+      const description = (input.description ?? "").trim();
+      if (!name) {
+        throw new APIError(400, "validation failed", { name: ["name is required"] });
+      }
+      if (!query) {
+        throw new APIError(400, "validation failed", { query: ["query is required"] });
+      }
+      if (
+        store.targetPresets.some(
+          (p) =>
+            p.teamId === teamPresets[1] &&
+            p.name.toLowerCase() === name.toLowerCase(),
+        )
+      ) {
+        throw new APIError(409, "target preset name already used in this team");
+      }
+      const now = nowISO();
+      const preset: TargetPreset = {
+        id: `0194f000-0000-7000-8000-${String(Date.now()).slice(-12)}`,
+        teamId: teamPresets[1],
+        name,
+        description,
+        query,
+        createdBy: store.me.user.id,
+        createdByName: store.me.user.name,
+        createdAt: now,
+        updatedAt: now,
+      };
+      store.targetPresets.push(preset);
+      recordAudit({
+        teamId: teamPresets[1],
+        action: "create",
+        targetType: "target_preset",
+        targetId: preset.id,
+        after: preset,
+      });
+      return data(preset);
+    }
+  }
+
+  const presetMatch = /^\/target-presets\/([^/]+)$/.exec(pathname);
+  if (presetMatch) {
+    const idx = store.targetPresets.findIndex((p) => p.id === presetMatch[1]);
+    if (idx === -1) throw new APIError(404, "Target preset not found");
+    const current = store.targetPresets[idx];
+    if (method === "GET") return data(current);
+    if (method === "PATCH") {
+      const input = body as { name?: string; description?: string; query?: string };
+      const nextName = input.name !== undefined ? input.name.trim() : current.name;
+      const nextQuery = input.query !== undefined ? input.query.trim() : current.query;
+      const nextDesc =
+        input.description !== undefined ? input.description.trim() : current.description;
+      if (!nextName) {
+        throw new APIError(400, "validation failed", { name: ["name is required"] });
+      }
+      if (!nextQuery) {
+        throw new APIError(400, "validation failed", { query: ["query is required"] });
+      }
+      if (
+        store.targetPresets.some(
+          (p) =>
+            p.id !== current.id &&
+            p.teamId === current.teamId &&
+            p.name.toLowerCase() === nextName.toLowerCase(),
+        )
+      ) {
+        throw new APIError(409, "target preset name already used in this team");
+      }
+      const before = { ...current };
+      const updated: TargetPreset = {
+        ...current,
+        name: nextName,
+        description: nextDesc,
+        query: nextQuery,
+        updatedAt: nowISO(),
+      };
+      store.targetPresets[idx] = updated;
+      recordAudit({
+        teamId: current.teamId,
+        action: "update",
+        targetType: "target_preset",
+        targetId: current.id,
+        before,
+        after: updated,
+      });
+      return data(updated);
+    }
+    if (method === "DELETE") {
+      store.targetPresets.splice(idx, 1);
+      recordAudit({
+        teamId: current.teamId,
+        action: "delete",
+        targetType: "target_preset",
+        targetId: current.id,
+        before: current,
+      });
+      return undefined as T;
+    }
   }
 
   if (pathname === "/audit" && method === "GET") {

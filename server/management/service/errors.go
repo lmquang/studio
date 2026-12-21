@@ -41,7 +41,10 @@ func PublicMessage(err error) string {
 }
 
 // nameTaken lists repository conflicts whose (static) message is safe to show.
-var nameTaken = []error{repository.ErrTeamNameTaken, repository.ErrFlagsetNameTaken, repository.ErrFlagNameTaken}
+var nameTaken = []error{
+	repository.ErrTeamNameTaken, repository.ErrFlagsetNameTaken,
+	repository.ErrFlagNameTaken, repository.ErrTargetPresetNameTaken,
+}
 
 // writeError maps repository errors of a write to service errors. A user who
 // left the company between a check and the write (ErrConflictOrNotFound)

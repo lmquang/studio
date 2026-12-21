@@ -104,6 +104,16 @@ func RequireFlagRole(
 	})
 }
 
+// RequireTargetPresetRole resolves the team owning the target preset (path
+// param paramName) and checks the caller's role on it.
+func RequireTargetPresetRole(
+	teams *service.TeamService, presets *service.TargetPresetService, paramName string, minRole model.Role,
+) echo.MiddlewareFunc {
+	return gate(func(c *echo.Context, userID string) *denial {
+		return resourceRole(c, teams, presets.TeamID, c.Param(paramName), userID, minRole)
+	})
+}
+
 // resourceRole checks the caller's role on the team owning a flagset or flag,
 // resolved by teamOf in one query. A missing resource is denied like a missing
 // role.

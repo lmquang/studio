@@ -218,6 +218,7 @@ function FlagDetail({
             <PayloadEditor
               value={payload}
               flagset={flagset}
+              editable={edit}
               change={setPayload}
               invalid={setInvalidDraft}
             />

@@ -2,6 +2,7 @@ import { Select } from "./Select";
 import { useEffect, useState } from "react";
 import {
   Activity,
+  Bookmark,
   BookOpen,
   ChevronRight,
   Flag,
@@ -26,6 +27,7 @@ import {
 } from "./Administration";
 import { Flagsets } from "./Flagsets";
 import { FlagsetCompare } from "./FlagsetCompare";
+import { TargetPresets } from "./TargetPresets";
 import { Audit } from "./Audit";
 import { UserGuide } from "./UserGuide";
 import { canEdit } from "./payload";
@@ -174,6 +176,7 @@ function Workspace({
           {[
             { id: "flags", icon: Flag, label: "Feature flags" },
             { id: "flagsets", icon: Layers, label: "Flagsets" },
+            { id: "presets", icon: Bookmark, label: "Target presets" },
             { id: "compare", icon: GitCompareArrows, label: "Compare & promote" },
             { id: "audit", icon: Activity, label: "Audit log" },
             { id: "team", icon: Settings, label: "Team settings" },
@@ -271,6 +274,13 @@ function Workspace({
             </Empty>
           ) : flagsets.loading ? (
             <Loading />
+          ) : view === "presets" ? (
+            <TargetPresets
+              key={team.id}
+              team={team}
+              flagsets={flagsets.data ?? []}
+              editable={edit}
+            />
           ) : view === "compare" ? (
             <FlagsetCompare
               key={team.id}

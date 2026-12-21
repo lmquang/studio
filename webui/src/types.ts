@@ -121,6 +121,17 @@ export interface APIKey {
   apiKey: string;
   createdAt: string;
 }
+export interface TargetPreset {
+  id: string;
+  teamId: string;
+  name: string;
+  description: string;
+  query: string;
+  createdBy?: string;
+  createdByName?: string;
+  createdAt: string;
+  updatedAt: string;
+}
 export interface Audit {
   id: number;
   occurredAt: string;

@@ -138,6 +138,7 @@ func newRouter(ctx context.Context, cfg *config.Config, log *slog.Logger, db *re
 	teamRepo := repository.NewTeamRepo(db)
 	flagsetRepo := repository.NewFlagsetRepo(db)
 	flagRepo := repository.NewFlagRepo(db)
+	targetPresetRepo := repository.NewTargetPresetRepo(db)
 	versionRepo := repository.NewFlagVersionRepo(db)
 	auditRepo := repository.NewAuditRepo(db)
 
@@ -150,13 +151,15 @@ func newRouter(ctx context.Context, cfg *config.Config, log *slog.Logger, db *re
 	teamSvc := service.NewTeamService(teamRepo, userRepo, companyRepo, auditRepo)
 	flagsetSvc := service.NewFlagsetService(flagsetRepo, auditRepo)
 	flagSvc := service.NewFlagService(db, flagRepo, versionRepo, flagsetRepo, auditRepo)
+	targetPresetSvc := service.NewTargetPresetService(targetPresetRepo, auditRepo)
 
 	handlers := api.Handlers{
-		Auth:      handler.NewAuthHandler(*cfg, authSvc, userRepo, teamSvc, companySvc),
-		Companies: handler.NewCompanyHandler(companySvc, teamSvc),
-		Teams:     handler.NewTeamHandler(teamSvc),
-		Flagsets:  handler.NewFlagsetHandler(flagsetSvc),
-		Flags:     handler.NewFlagHandler(flagSvc),
+		Auth:          handler.NewAuthHandler(*cfg, authSvc, userRepo, teamSvc, companySvc),
+		Companies:     handler.NewCompanyHandler(companySvc, teamSvc),
+		Teams:         handler.NewTeamHandler(teamSvc),
+		Flagsets:      handler.NewFlagsetHandler(flagsetSvc),
+		Flags:         handler.NewFlagHandler(flagSvc),
+		TargetPresets: handler.NewTargetPresetHandler(targetPresetSvc),
 		Versions: handler.NewVersionHandler(
 			service.NewVersionService(db, flagRepo, versionRepo, flagsetRepo, auditRepo)),
 		Audit: handler.NewAuditHandler(service.NewAuditService(auditRepo, companyRepo)),
@@ -164,7 +167,10 @@ func newRouter(ctx context.Context, cfg *config.Config, log *slog.Logger, db *re
 			service.NewOnboardingService(companyRepo, userRepo, auditRepo, mono)),
 		Config: handler.NewConfigHandler(*cfg),
 	}
-	services := api.Services{Auth: authSvc, Companies: companySvc, Teams: teamSvc, Flagsets: flagsetSvc, Flags: flagSvc}
+	services := api.Services{
+		Auth: authSvc, Companies: companySvc, Teams: teamSvc,
+		Flagsets: flagsetSvc, Flags: flagSvc, TargetPresets: targetPresetSvc,
+	}
 	return api.New(*cfg, log, handlers, services), nil
 }
 

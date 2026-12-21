@@ -63,10 +63,10 @@ Each rule's **Query** supports three modes:
 - **Expression**: edit the raw `nikunjy/rules` query string directly (e.g. `email ew "@acme.com" and country in ["FR", "US"]`).
 - **JSONLogic**: author a JSONLogic object (auto-detected by GOFF, e.g. `{"==":[{"var":"country"},"FR"]}`).
 
-#### Target Presets (Copy-on-Apply)
-To reuse common rollout audiences (such as `Internal QA` or `Beta customers`) without retyping queries:
-- Click **Manage presets** under **Targeting rules** to create, edit, delete, or import/export presets as JSON (stored per team in browser storage).
-- Click the bookmark icon (**Save as target preset**) on any existing targeting rule to save its query as a preset.
+#### Target Presets (Team-Shared, Copy-on-Apply)
+To reuse common rollout audiences (such as `Internal QA` or `Beta customers`) across your team without retyping queries:
+- Open **Target presets** in the sidebar (or click **Manage presets** inside **Targeting rules**) to create, edit, delete, or import/export presets as JSON. Presets are stored in PostgreSQL per team and audited.
+- Click the bookmark icon (**Save as target preset**) on any existing targeting rule to save its query for the team.
 - Pick a preset from **Apply preset…** (or click **Apply** inside **Manage presets**) to insert a copy of that rule into the current flag. Editing or deleting a preset later never alters flags that already copied it.
 
 Each rule (and the **Default rule**) can serve:
