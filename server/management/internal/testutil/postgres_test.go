@@ -23,6 +23,10 @@ func TestStartPostgresEmptiesEveryTable(t *testing.T) {
 	SeedFlag(t, db, fs.ID, "f", []byte(`{"variations":{"on":true,"off":false},"defaultRule":{"variation":"on"},"metadata":{"tags":["t"]}}`), &user.ID)
 	_, err := repository.NewFlagsetRepo(db).InsertAPIKey(ctx, fs.ID, "k", "goff_k", user.ID)
 	require.NoError(t, err)
+	_, err = repository.NewTargetPresetRepo(db).Create(ctx, team.ID, user.ID, &model.CreateTargetPresetRequest{
+		Name: "qa", Query: `email ew "@acme.com"`,
+	})
+	require.NoError(t, err)
 	require.NoError(t, repository.NewAuditRepo(db).Record(ctx, nil, repository.AuditInput{
 		CompanyID: &company.ID, Action: model.AuditActionCreate, TargetType: model.AuditTargetCompany, TargetID: company.ID,
 	}))
