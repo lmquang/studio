@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, configure, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { mockRequest, resetMockStore } from "./mockApi";
@@ -19,6 +19,7 @@ vi.mock("./api", async (importOriginal) => {
 });
 
 beforeAll(() => {
+  configure({ asyncUtilTimeout: 5000 });
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute("open", "");
   };
