@@ -30,16 +30,35 @@ export interface QueryModel {
 
 const OP_SET = new Set<string>(QUERY_OPERATORS.map((o) => o.value));
 
-function formatLiteral(raw: string): string {
+function looksLikeLiteral(value: string): boolean {
+  if (value === "true" || value === "false") return true;
+  return value !== "" && !Number.isNaN(Number(value));
+}
+
+function isQuotedString(value: string): boolean {
+  if (value.length < 2 || !value.startsWith('"') || !value.endsWith('"')) {
+    return false;
+  }
+  try {
+    return typeof JSON.parse(value) === "string";
+  } catch {
+    return false;
+  }
+}
+
+// targetingKey is always a string in the evaluation context, so its values
+// must be quoted even when they look like numbers (e.g. user IDs).
+function formatLiteral(raw: string, forceString: boolean): string {
   const trimmed = raw.trim();
-  if (trimmed === "true" || trimmed === "false") return trimmed;
-  if (trimmed !== "" && !Number.isNaN(Number(trimmed))) return trimmed;
+  if (isQuotedString(trimmed)) return trimmed;
+  if (!forceString && looksLikeLiteral(trimmed)) return trimmed;
   return JSON.stringify(trimmed);
 }
 
 function serializeCondition(c: QueryCondition): string {
   const attr = c.attribute.trim();
   if (!attr) return "";
+  const forceString = attr === "targetingKey";
   let expr = "";
   if (c.operator === "pr") {
     expr = `${attr} pr`;
@@ -48,10 +67,10 @@ function serializeCondition(c: QueryCondition): string {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
-      .map(formatLiteral);
+      .map((s) => formatLiteral(s, forceString));
     expr = `${attr} in [${items.join(", ")}]`;
   } else {
-    expr = `${attr} ${c.operator} ${formatLiteral(c.value)}`;
+    expr = `${attr} ${c.operator} ${formatLiteral(c.value, forceString)}`;
   }
   return c.negate ? `not (${expr})` : expr;
 }
@@ -91,6 +110,16 @@ function unquote(raw: string): string {
   return trimmed;
 }
 
+// Keep quotes on strings that would otherwise serialize as numbers or
+// booleans, so editing in the builder does not change their type.
+function parseValue(raw: string): string {
+  const trimmed = raw.trim();
+  const value = unquote(trimmed);
+  return value !== trimmed && looksLikeLiteral(value)
+    ? JSON.stringify(value)
+    : value;
+}
+
 function parseClause(raw: string): QueryCondition | null {
   let clause = raw.trim();
   let negate = false;
@@ -107,7 +136,7 @@ function parseClause(raw: string): QueryCondition | null {
   if (inMatch) {
     const items = inMatch[2]
       .split(",")
-      .map(unquote)
+      .map(parseValue)
       .filter(Boolean)
       .join(", ");
     return { attribute: inMatch[1], operator: "in", value: items, negate };
@@ -119,7 +148,7 @@ function parseClause(raw: string): QueryCondition | null {
   return {
     attribute: binMatch[1],
     operator: op as QueryOperator,
-    value: unquote(binMatch[3]),
+    value: parseValue(binMatch[3]),
     negate,
   };
 }

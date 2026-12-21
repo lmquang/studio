@@ -49,6 +49,30 @@ describe("targeting query builder", () => {
     expect(parseQuery('{"==":[{"var":"plan"},"pro"]}')).toBeNull();
   });
 
+  it("keeps quoted numeric strings quoted through a builder round trip", () => {
+    const query = 'targetingKey in ["64", "4", "214"] and version eq "2"';
+    const model = parseQuery(query);
+    expect(model).not.toBeNull();
+    expect(serializeQuery(model!)).toBe(query);
+  });
+
+  it("always serializes targetingKey values as strings", () => {
+    expect(
+      serializeQuery({
+        combinator: "and",
+        conditions: [
+          { attribute: "targetingKey", operator: "in", value: "64, 4" },
+          { attribute: "targetingKey", operator: "ne", value: "80" },
+        ],
+      }),
+    ).toBe('targetingKey in ["64", "4"] and targetingKey ne "80"');
+  });
+
+  it("keeps unquoted numbers and booleans as literals", () => {
+    const query = "age gt 18 and score in [1, 2] and beta eq true";
+    expect(serializeQuery(parseQuery(query)!)).toBe(query);
+  });
+
   it("extracts attribute suggestions from flagset test and enrichment contexts", () => {
     const attrs = extractAttributes({
       id: "fs-1",
