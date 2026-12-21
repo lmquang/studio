@@ -6,6 +6,7 @@ import { PayloadEditor } from "./PayloadEditor";
 import { initialPayload } from "./payload";
 import { mockRequest, resetMockStore } from "./mockApi";
 import { Form } from "./ui";
+import { TargetPresets } from "./TargetPresets";
 
 vi.mock("./api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api")>();
@@ -122,6 +123,32 @@ describe("DB-backed target presets in PayloadEditor", () => {
 
     const afterPayload = JSON.parse(screen.getByTestId("payload").textContent!);
     expect(afterPayload.targeting[0].query).toBe('tier eq "enterprise"');
+  });
+
+  it("brings the edit form into view when editing from the presets page", async () => {
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    const user = userEvent.setup();
+    render(
+      <TargetPresets
+        team={{ id: TEAM_ID, name: "Mobile", companyId: "c-1", description: "" }}
+        flagsets={[]}
+        editable
+      />,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Edit preset Internal QA" }),
+    );
+
+    const nameInput = screen.getByLabelText("Preset name") as HTMLInputElement;
+    expect(screen.getByText("Edit target preset")).toBeTruthy();
+    expect(nameInput.value).toBe("Internal QA");
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(nameInput);
+
+    await user.click(screen.getByRole("button", { name: /Update preset/i }));
+    expect(await screen.findByText('Updated preset "Internal QA".')).toBeTruthy();
   });
 
   it("saves an existing targeting rule as a preset and imports presets JSON via API", async () => {

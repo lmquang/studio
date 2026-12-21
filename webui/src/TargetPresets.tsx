@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bookmark, Copy, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { api, errorText } from "./api";
 import { Empty, ErrorBox, Field, Loading, date, useResource } from "./ui";
@@ -37,6 +37,8 @@ export function TargetPresetsPanel({
   const [status, setStatus] = useState("");
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState("");
+  const formRef = useRef<HTMLElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
 
   function resetDraft() {
     setEditingId(undefined);
@@ -141,7 +143,7 @@ export function TargetPresetsPanel({
         </p>
       )}
       {editable ? (
-        <section className="panel preset-form">
+        <section className="panel preset-form" ref={formRef}>
           <h3>
             <Bookmark size={16} />{" "}
             {editingId ? "Edit target preset" : "Save target preset"}
@@ -149,6 +151,7 @@ export function TargetPresetsPanel({
           <div className="form-grid">
             <Field label="Preset name">
               <input
+                ref={nameRef}
                 aria-label="Preset name"
                 placeholder="e.g. Internal QA"
                 value={name}
@@ -304,6 +307,8 @@ export function TargetPresetsPanel({
                           setDescription(p.description ?? "");
                           setQuery(p.query);
                           setError("");
+                          formRef.current?.scrollIntoView({ block: "start" });
+                          nameRef.current?.focus();
                         }}
                       >
                         <Pencil size={14} />
