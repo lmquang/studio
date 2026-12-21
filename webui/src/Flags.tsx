@@ -405,6 +405,7 @@ export function Flags({
       )}
       {create && (
         <CreateFlag
+          teamId={team.id}
           flagsets={flagsets}
           source={duplicate}
           close={() => {
@@ -481,11 +482,13 @@ function Distribution({ flag }: { flag: FlagRow }) {
   );
 }
 function CreateFlag({
+  teamId,
   flagsets,
   source,
   close,
   done,
 }: {
+  teamId: string;
   flagsets: Flagset[];
   source?: Flag;
   close: () => void;
@@ -577,7 +580,12 @@ function CreateFlag({
             />
           </Field>
         </div>
-        <PayloadEditor value={payload} change={setPayload} />
+        <PayloadEditor
+          value={payload}
+          teamId={teamId}
+          flagset={flagsets.find((f) => f.id === flagsetId)}
+          change={setPayload}
+        />
       </Form>
     </Modal>
   );

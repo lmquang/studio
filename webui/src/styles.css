@@ -1170,3 +1170,39 @@ dialog .panel {
     grid-template-columns: 1fr;
   }
 }
+
+/* Target presets */
+.targeting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.targeting-actions > select {
+  width: auto;
+  min-width: 170px;
+}
+.preset-form {
+  margin-top: 12px;
+}
+.preset-import {
+  margin-bottom: 14px;
+}
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.preset-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 14px 16px;
+}
+.preset-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}

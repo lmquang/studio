@@ -19,8 +19,9 @@ export function UserGuide({ close }: { close: () => void }) {
           <p>
             Click any flag to edit variations (rename keys inline to update all
             rule references), build <code>nikunjy/rules</code> or{" "}
-            <code>JSONLogic</code> targeting queries, configure percentage or
-            progressive rollouts, schedule future steps under{" "}
+            <code>JSONLogic</code> targeting queries, reuse saved{" "}
+            <strong>Target presets</strong> (copy-on-apply), configure
+            percentage or progressive rollouts, schedule future steps under{" "}
             <strong>Scheduled rollout</strong>, and set{" "}
             <code>bucketingKey</code>, <code>trackEvents</code>, experimentation
             windows, and metadata.

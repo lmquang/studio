@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { mockRequest, resetMockStore } from "./mockApi";
+import { resetMemoryPresets } from "./presets";
 
 vi.mock("./api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./api")>();
@@ -29,6 +30,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   resetMockStore();
+  resetMemoryPresets();
   window.location.hash = "#flags";
 });
 
@@ -124,5 +126,52 @@ describe("end-to-end UI workflows against mock API", () => {
     fireEvent.mouseDown(dialog, { clientX: 10, clientY: 10 });
     fireEvent.click(dialog, { clientX: 10, clientY: 10 });
     expect(screen.queryByText("Studio User Guide")).toBeNull();
+  });
+
+  it("saves a targeting rule as a preset on one flag and applies it to another flag", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Open new-checkout (has internal-qa rule) and save it as a preset
+    await user.click((await screen.findAllByRole("button", { name: "new-checkout" }))[0]);
+    const flagDialog = screen.getByRole("dialog");
+    await user.click(
+      within(flagDialog).getByRole("button", { name: "Save rule 1 as preset" }),
+    );
+    const dialogs = screen.getAllByRole("dialog");
+    const presetDialog = dialogs[dialogs.length - 1];
+    await user.click(
+      within(presetDialog).getByRole("button", { name: /Save preset/i }),
+    );
+    await user.click(
+      within(presetDialog).getByRole("button", { name: "Close dialog" }),
+    );
+    await user.click(
+      within(flagDialog).getByRole("button", { name: "Close dialog" }),
+    );
+
+    // Open banner-copy (has 0 targeting rules) and apply the saved preset
+    await user.click((await screen.findAllByRole("button", { name: "banner-copy" }))[0]);
+    const bannerDialog = screen.getByRole("dialog");
+    await user.click(
+      within(bannerDialog).getByRole("button", { name: /Manage presets/i }),
+    );
+    const dialogs2 = screen.getAllByRole("dialog");
+    const presetDialog2 = dialogs2[dialogs2.length - 1];
+    await user.click(
+      within(presetDialog2).getByRole("button", { name: "Apply" }),
+    );
+
+    // Review diff and publish
+    await user.click(
+      within(bannerDialog).getByRole("button", { name: "Review changes" }),
+    );
+    expect(
+      within(bannerDialog).getByText(/Targeting rules: 0 → 1/),
+    ).toBeTruthy();
+    await user.click(
+      within(bannerDialog).getByRole("button", { name: "Publish changes" }),
+    );
+    expect(await within(bannerDialog).findByText("Version 2")).toBeTruthy();
   });
 });

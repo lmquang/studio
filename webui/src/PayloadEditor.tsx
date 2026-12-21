@@ -1,6 +1,6 @@
 import { Select } from "./Select";
 import { useEffect, useState } from "react";
-import { Plus, ArrowUp, ArrowDown, Trash2 } from "lucide-react";
+import { Bookmark, Plus, ArrowUp, ArrowDown, Trash2 } from "lucide-react";
 import { ErrorBox, Field, JsonInput, objectJSON, pretty } from "./ui";
 import {
   experimentationStatus,
@@ -12,6 +12,13 @@ import {
 import { ScheduledRolloutEditor } from "./ScheduledRolloutEditor";
 import { QueryBuilder } from "./QueryBuilder";
 import { extractAttributes } from "./query";
+import { TargetPresetsModal } from "./TargetPresetsModal";
+import {
+  loadPresets,
+  ruleFromPreset,
+  savePresets,
+  type TargetPreset,
+} from "./presets";
 import type { Flagset, Payload, Rule } from "./types";
 
 export function Outcome({
@@ -193,15 +200,40 @@ export function Outcome({
 export function PayloadEditor({
   value,
   flagset,
+  teamId,
   change,
   invalid,
 }: {
   value: Payload;
   flagset?: Flagset;
+  teamId?: string;
   change: (p: Payload) => void;
   invalid?: (v: boolean) => void;
 }) {
   const suggestedAttributes = extractAttributes(flagset);
+  const presetScope = teamId ?? flagset?.teamId;
+  const [presets, setPresets] = useState<TargetPreset[]>(() =>
+    loadPresets(presetScope),
+  );
+  const [presetModal, setPresetModal] = useState<
+    false | { name: string; query: string } | true
+  >(false);
+  useEffect(() => {
+    setPresets(loadPresets(presetScope));
+  }, [presetScope]);
+  function persistPresets(next: TargetPreset[]) {
+    setPresets(next);
+    savePresets(presetScope, next);
+  }
+  function applyPreset(preset: TargetPreset) {
+    change({
+      ...value,
+      targeting: [
+        ...(value.targeting ?? []),
+        ruleFromPreset(preset, names[0]),
+      ],
+    });
+  }
   const [mode, setMode] = useState("visual");
   const [raw, setRaw] = useState(pretty(value));
   const [error, setError] = useState("");
@@ -360,6 +392,20 @@ export function PayloadEditor({
                   <div className="actions">
                     <button
                       type="button"
+                      aria-label={`Save rule ${i + 1} as preset`}
+                      title="Save as target preset"
+                      disabled={!r.query?.trim()}
+                      onClick={() =>
+                        setPresetModal({
+                          name: r.name?.trim() || `rule-${i + 1}`,
+                          query: r.query?.trim() || "",
+                        })
+                      }
+                    >
+                      <Bookmark size={14} />
+                    </button>
+                    <button
+                      type="button"
                       aria-label={`Move rule ${i + 1} up`}
                       disabled={!i}
                       onClick={() => {
@@ -426,25 +472,62 @@ export function PayloadEditor({
                 />
               </div>
             ))}
-            <button
-              type="button"
-              onClick={() =>
-                change({
-                  ...value,
-                  targeting: [
-                    ...(value.targeting ?? []),
-                    {
-                      name: `rule-${(value.targeting?.length ?? 0) + 1}`,
-                      query: "",
-                      variation: names[0],
-                    },
-                  ],
-                })
-              }
-            >
-              <Plus size={16} /> Add targeting rule
-            </button>
+            <div className="targeting-actions">
+              <button
+                type="button"
+                onClick={() =>
+                  change({
+                    ...value,
+                    targeting: [
+                      ...(value.targeting ?? []),
+                      {
+                        name: `rule-${(value.targeting?.length ?? 0) + 1}`,
+                        query: "",
+                        variation: names[0],
+                      },
+                    ],
+                  })
+                }
+              >
+                <Plus size={16} /> Add targeting rule
+              </button>
+              {presets.length > 0 && (
+                <Select
+                  aria-label="Apply target preset"
+                  value=""
+                  onChange={(e) => {
+                    const chosen = presets.find((p) => p.id === e.target.value);
+                    if (chosen) applyPreset(chosen);
+                  }}
+                >
+                  <option value="">Apply preset…</option>
+                  {presets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              <button
+                type="button"
+                onClick={() => setPresetModal(true)}
+              >
+                <Bookmark size={15} /> Manage presets
+              </button>
+            </div>
           </section>
+          {presetModal && (
+            <TargetPresetsModal
+              presets={presets}
+              attributes={suggestedAttributes}
+              initialDraft={
+                typeof presetModal === "object" ? presetModal : undefined
+              }
+              onSave={persistPresets}
+              onApply={applyPreset}
+              close={() => setPresetModal(false)}
+            />
+          )}
           <section>
             <h3>Default rule</h3>
             <p className="muted">When no targeting rule matches.</p>
