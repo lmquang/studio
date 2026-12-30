@@ -174,12 +174,14 @@ export function Form({
   label = "Save changes",
   cancel,
   disabled = false,
+  stickyActions = false,
 }: {
   children: ReactNode;
   submit: () => Promise<void>;
   label?: string;
   cancel?: () => void;
   disabled?: boolean;
+  stickyActions?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -196,19 +198,25 @@ export function Form({
     }
   }
   return (
-    <form onSubmit={save}>
+    <form
+      onSubmit={save}
+      className={stickyActions ? "sticky-actions" : undefined}
+    >
       <fieldset disabled={busy || disabled}>{children}</fieldset>
-      <ErrorBox error={error} />
-      <footer>
-        {cancel && (
-          <button type="button" onClick={cancel}>
-            Cancel
+      {/* The error stays with the buttons so a failed submit is never off screen. */}
+      <div className="form-actions">
+        <ErrorBox error={error} />
+        <footer>
+          {cancel && (
+            <button type="button" onClick={cancel}>
+              Cancel
+            </button>
+          )}
+          <button className="primary" disabled={busy || disabled}>
+            {busy ? "Saving…" : label}
           </button>
-        )}
-        <button className="primary" disabled={busy || disabled}>
-          {busy ? "Saving…" : label}
-        </button>
-      </footer>
+        </footer>
+      </div>
     </form>
   );
 }

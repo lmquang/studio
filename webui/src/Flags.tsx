@@ -509,6 +509,7 @@ function CreateFlag({
       close={close}
     >
       <Form
+        stickyActions
         label="Create flag"
         cancel={close}
         submit={async () => {

@@ -588,7 +588,8 @@ dialog {
   border-radius: 10px;
   width: min(920px, calc(100vw - 32px));
   max-height: 90dvh;
-  padding: 28px;
+  --dialog-pad: 28px;
+  padding: var(--dialog-pad);
   color: var(--ink);
   background: var(--surface);
   box-shadow: 0 24px 90px #1b345b30;
@@ -608,6 +609,29 @@ dialog h2 {
 }
 dialog .panel {
   background: var(--canvas);
+}
+/* Keeps focused fields from scrolling behind the sticky action bar. */
+dialog:has(.sticky-actions) {
+  scroll-padding-bottom: 84px;
+}
+.sticky-actions > .form-actions {
+  position: sticky;
+  z-index: 1;
+  /* Sticky offsets start inside the dialog padding, so pull the bar over it. */
+  bottom: calc(-1 * var(--dialog-pad));
+  margin: 22px calc(-1 * var(--dialog-pad)) calc(-1 * var(--dialog-pad));
+  padding: 0 var(--dialog-pad);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.sticky-actions > .form-actions > footer {
+  margin: 0;
+  padding: 14px 0;
+  border: 0;
+}
+.sticky-actions > .form-actions > .error {
+  max-height: 25dvh;
+  overflow: auto;
 }
 .tabs {
   display: flex;
@@ -919,7 +943,7 @@ dialog .panel {
     padding: 18px;
   }
   dialog {
-    padding: 20px;
+    --dialog-pad: 20px;
     max-height: 94dvh;
   }
   .history-row {

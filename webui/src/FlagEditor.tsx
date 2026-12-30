@@ -165,6 +165,7 @@ function FlagDetail({
       </div>
       <div hidden={tab !== "configuration"}>
         <Form
+          stickyActions
           disabled={!edit}
           label={review ? "Publish changes" : "Review changes"}
           cancel={close}
